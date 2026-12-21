@@ -11,7 +11,7 @@
 <img src="https://img.shields.io/badge/pruebas-74-brightgreen" alt="74 pruebas">
 </p>
 
-> Proyecto real en producción, desarrollado por **Carlos Mosquera** ([Al Toque Sistemas](https://www.instagram.com/altoquesistemas/)) para un local de shawarmas en Lima.
+> Proyecto real en producción, desarrollado por **Carlos Mosquera** (Al Toque Sistemas) para un local de shawarmas en Lima.
 > Este repositorio es una copia pública del código, sin datos reales del negocio.
 
 
