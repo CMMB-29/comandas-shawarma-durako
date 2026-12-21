@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Usuarios')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('usuarios')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Usuarios</h1>
+            <p class="ayuda">Cada persona entra con su propio usuario. Caja gestiona los pedidos y cobros del local; Mozo toma, cobra y entrega sus propios pedidos; Cocina prepara las comandas.</p>
+        </div>
+    </div>
+
+    <section class="panel guia-roles">
+        <strong>Para dar acceso a un mozo</strong>
+        <p>Crea una cuenta por persona y elige <b>Mozo</b> en «Qué hace». Entrará a su pantalla de pedidos y cobros, sin acceso a cierres, reportes ni ajustes.</p>
+    </section>
+    <div class="columnas">
+        <section class="panel">
+            <div class="panel-titulo"><h2>Quiénes entran</h2></div>
+            <div class="lineas">
+                <div th:each="u : ${usuarios}" class="usuario-fila" th:classappend="${!u.activo} ? 'inactivo'">
+                    <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(u.nombre, 0, 1))}">A</span>
+                    <div style="flex:1; min-width:140px">
+                        <strong th:text="${u.nombre}">Ana</strong>
+                        <div class="ayuda-chica" th:text="${u.username} + ', ' + ${u.rol.etiqueta} + (${u.activo} ? '' : ', desactivado')">ana, Caja</div>
+                    </div>
+                    <form th:action="@{/admin/usuarios/{id}/password(id=${u.id})}" method="post" class="form-password" th:unless="${u.username == usuarioActual}"
+                          th:attr="data-confirmar='Se cambiará la contraseña de ' + ${u.username} + ' y se cerrarán sus sesiones abiertas.'" data-confirmar-accion="Cambiar">
+                        <input name="password" type="password" class="input" minlength="8" maxlength="72" required
+                               placeholder="Nueva contraseña" autocomplete="new-password" th:attr="aria-label='Nueva contraseña de ' + ${u.username}">
+                        <button class="btn btn-sec btn-peq" type="submit">Cambiar</button>
+                    </form>
+                    <a class="btn btn-sec btn-peq" th:if="${u.username == usuarioActual}" th:href="@{/cuenta}">Mi contraseña</a>
+                    <details class="editar-usuario">
+                        <summary class="btn btn-fantasma btn-peq">
+                            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#pencil"/></svg>Editar</summary>
+                        <form th:action="@{/admin/usuarios/{id}/editar(id=${u.id})}" method="post" class="fila-campos">
+                            <div class="campo"><label th:for="'n-' + ${u.id}">Nombre</label>
+                                <input th:id="'n-' + ${u.id}" name="nombre" class="input" maxlength="80" required th:value="${u.nombre}"></div>
+                            <div class="campo"><label th:for="'r-' + ${u.id}">Qué hace</label>
+                                <select th:id="'r-' + ${u.id}" name="rol" class="select" th:disabled="${u.username == usuarioActual}">
+                                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r.etiqueta}" th:selected="${r == u.rol}">Caja</option></select>
+                                <input type="hidden" name="rol" th:if="${u.username == usuarioActual}" th:value="${u.rol}"></div>
+                            <button class="btn btn-peq" type="submit">Guardar</button>
+                        </form>
+                    </details>
+                    <form th:action="@{/admin/usuarios/{id}/activo(id=${u.id})}" method="post" th:unless="${u.username == usuarioActual}"
+                          th:attr="data-confirmar=${u.activo} ? (${u.username} + ' ya no podrá entrar al sistema.') : null"
+                          data-confirmar-accion="Desactivar">
+                        <button class="btn btn-peq" th:classappend="${u.activo} ? 'btn-peligro' : 'btn-verde'" type="submit"
+                                th:text="${u.activo} ? 'Desactivar' : 'Activar'">Desactivar</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-titulo"><h2>Nuevo usuario</h2></div>
+            <form th:action="@{/admin/usuarios}" th:object="${form}" method="post">
+                <div class="campo"><label for="nombre">Nombre</label>
+                    <input id="nombre" th:field="*{nombre}" class="input" maxlength="80" required placeholder="Ej.: Ana Torres">
+                    <span class="error-campo" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">Error</span></div>
+                <div class="campo"><label for="username">Usuario para entrar</label>
+                    <input id="username" th:field="*{username}" class="input" maxlength="40" required autocapitalize="none" placeholder="Ej.: ana">
+                    <span class="error-campo" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Error</span></div>
+                <div class="campo"><label for="password">Contraseña</label>
+                    <input id="password" th:field="*{password}" type="password" class="input" minlength="8" maxlength="72" required autocomplete="new-password">
+                    <span class="ayuda-chica">Mínimo 8 caracteres.</span>
+                    <span class="error-campo" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Error</span></div>
+                <div class="campo"><label for="rol">Qué hace</label>
+                    <select id="rol" th:field="*{rol}" class="select" required>
+                        <option value="">Elige…</option>
+                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r.etiqueta}">Caja</option>
+                    </select>
+                    <span class="error-campo" th:if="${#fields.hasErrors('rol')}" th:errors="*{rol}">Error</span></div>
+                <button class="btn" type="submit" style="margin-top:16px">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#user-plus"/></svg>Crear usuario</button>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>

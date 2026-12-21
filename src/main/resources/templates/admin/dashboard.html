@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Inicio')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('inicio')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Hoy en Durako</h1>
+            <p class="ayuda" th:text="${fechaHoy}">Lunes 10 de noviembre</p>
+        </div>
+
+    </div>
+
+
+
+    <a class="panel aviso-config" th:href="@{/admin/ajustes} + '#pin'" th:unless="${pinConfigurado}">
+        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#shield-check"/></svg>
+        <span><strong>Configura el PIN de supervisor.</strong> Sin él, solo tú puedes anular o devolver dinero de pedidos ya cobrados.</span>
+    </a>
+
+    <div class="cifras">
+        <div class="cifra principal">
+            <div class="cifra-nombre">Vendido hoy</div>
+            <div class="cifra-valor num" th:text="'S/ ' + ${#numbers.formatDecimal(hoy.total, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
+            <div class="cifra-extra" th:with="dif=${hoy.total.subtract(ayer.total)}">
+                <span th:if="${dif.signum() >= 0}" class="subio" th:text="'S/ ' + ${#numbers.formatDecimal(dif, 1, 'COMMA', 2, 'POINT')} + ' más que ayer'">S/ 0.00 más que ayer</span>
+                <span th:if="${dif.signum() < 0}" class="bajo" th:text="'S/ ' + ${#numbers.formatDecimal(dif.negate(), 1, 'COMMA', 2, 'POINT')} + ' menos que ayer'">menos que ayer</span>
+            </div>
+            <th:block th:replace="~{fragments/layout :: tendencia(${tendVendido})}"></th:block>
+        </div>
+        <div class="cifra">
+            <div class="cifra-nombre">Pedidos cobrados</div>
+            <div class="cifra-valor num" th:text="${hoy.pedidos}">0</div>
+            <div class="cifra-extra" th:text="'Promedio por pedido S/ ' + ${#numbers.formatDecimal(hoy.ticketPromedio, 1, 'COMMA', 2, 'POINT')}">Promedio por pedido S/ 0.00</div>
+            <th:block th:replace="~{fragments/layout :: tendencia(${tendPedidos})}"></th:block>
+        </div>
+        <div class="cifra">
+            <div class="cifra-nombre">En efectivo</div>
+            <div class="cifra-valor num" th:text="'S/ ' + ${#numbers.formatDecimal(hoy.efectivo, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
+            <th:block th:replace="~{fragments/layout :: tendencia(${tendEfectivo})}"></th:block>
+        </div>
+        <div class="cifra">
+            <div class="cifra-nombre">Yape, Plin y tarjeta</div>
+            <div class="cifra-valor num" th:text="'S/ ' + ${#numbers.formatDecimal(hoy.digital, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</div>
+            <th:block th:replace="~{fragments/layout :: tendencia(${tendDigital})}"></th:block>
+        </div>
+    </div>
+
+    <!-- Pedidos por hora de hoy: columnas desde una sola base, el pico con su número y el resto al pasar el mouse -->
+    <section class="panel grafico-horas" aria-labelledby="t-horas">
+        <div class="panel-titulo"><h2 id="t-horas">Pedidos por hora</h2>
+            <span class="ayuda" th:if="${ind.horaPico != null}"
+                  th:text="'Hora pico: ' + ${ind.horaPico.etiqueta} + ' · ' + ${ind.horaPico.pedidos} + (${ind.horaPico.pedidos == 1} ? ' pedido' : ' pedidos')">Hora pico</span></div>
+        <p class="ayuda" th:if="${ind.porHora.isEmpty()}">Todavía no hay ventas cobradas hoy. El gráfico aparece con el primer pedido.</p>
+        <div class="horas" th:unless="${ind.porHora.isEmpty()}" th:with="pico=${ind.horaPico}"
+             role="img" th:attr="aria-label='Pedidos cobrados por hora: ' + ${#strings.listJoin(ind.porHora.![etiqueta + ' ' + pedidos], ', ')}">
+            <div class="horas-guia" aria-hidden="true"><span th:text="${pico.pedidos} + (${pico.pedidos == 1} ? ' pedido' : ' pedidos')">4 pedidos</span></div>
+            <div class="hora" th:each="h : ${ind.porHora}" tabindex="0" th:classappend="${h == pico} ? 'pico'"
+                 th:style="'--alto:' + ${h.pedidos * 100 / pico.pedidos} + '%'">
+                <span class="hora-valor num" th:if="${h == pico}" th:text="${h.pedidos}">4</span>
+                <span class="hora-barra"></span>
+                <span class="hora-etiqueta num" th:text="${h.hora}">13</span>
+                <span class="hora-globo num" role="tooltip"
+                      th:text="${h.etiqueta} + ' · ' + ${h.pedidos} + (${h.pedidos == 1} ? ' pedido' : ' pedidos') + ' · S/ ' + ${#numbers.formatDecimal(h.total, 1, 'COMMA', 2, 'POINT')}">13:00 · 4 pedidos</span>
+            </div>
+        </div>
+        <p class="ayuda-chica" style="margin-top:8px" th:unless="${ind.porHora.isEmpty()}">El detalle por hora está en <a class="enlace" th:href="@{/admin/ventas}">Ventas</a> y en el Excel.</p>
+    </section>
+
+    <div class="columnas">
+        <section class="panel">
+            <div class="panel-titulo"><h2>Ahora mismo</h2><a class="enlace" th:href="@{/caja/pedidos}">Ver pedidos</a></div>
+            <div class="totales">
+                <div><span>En la cocina</span><strong class="num" th:text="${enCocina}">0</strong></div>
+                <div><span>Listos para entregar</span><strong class="num" th:text="${porEntregar}">0</strong></div>
+                <div><span>Sin cobrar</span><strong class="num" th:classappend="${sinCobrar > 0} ? 'bajo'" th:text="${sinCobrar}">0</strong></div>
+                <div th:if="${anteriores > 0}"><span>Abiertos de días anteriores</span><a class="num bajo enlace" th:href="@{/caja/pedidos}" th:text="${anteriores}">0</a></div>
+                <div th:if="${ind.cocina.medidos > 0}"><span>Cocina: tiempo promedio</span>
+                    <strong class="num" th:text="${ind.cocina.promedioMinutos} + ' min'">8 min</strong></div>
+                <div th:if="${ind.masLento != null and ind.tiemposProducto.size() > 1}"><span th:text="'Más demora: ' + ${ind.masLento.nombre}">Más demora</span>
+                    <a class="num enlace" th:href="@{/admin/ventas}" th:text="${ind.masLento.promedioMinutos} + ' min'">12 min</a></div>
+            </div>
+        </section>
+
+        <section class="panel panel-control" th:with="sinNada=${ind.sinNovedades}">
+            <div class="panel-titulo"><h2>Control del día</h2>
+                <a class="enlace" th:href="@{/admin/ventas}">Ver reporte</a></div>
+            <p class="ayuda" th:if="${sinNada}">Sin anulaciones, descuentos ni devoluciones hoy.</p>
+            <div class="totales" th:unless="${sinNada}">
+                <div><span th:text="'Anulados (' + ${ind.anulaciones.size()} + ')'">Anulados</span>
+                    <strong class="num" th:classappend="${ind.anulacionesCobradas > 0} ? 'bajo'" th:text="'S/ ' + ${#numbers.formatDecimal(ind.totalAnulado, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong></div>
+                <div><span th:text="'Descuentos y cortesías (' + ${ind.descuentos.size()} + ')'">Descuentos</span>
+                    <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(ind.totalDescuentos, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong></div>
+                <div><span>Dinero devuelto</span>
+                    <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(ind.totalDevuelto, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong></div>
+            </div>
+            <ul class="lista-control" th:unless="${sinNada}">
+                <li th:each="a : ${ind.anulaciones}">
+                    <a th:href="@{/caja/pedido/{id}(id=${a.pedidoId})}"><strong th:text="'#' + ${a.numero}">#5</strong></a>
+                    <span th:text="'Anulado por ' + ${a.anuladoPor} + (${a.autorizadoPor != null} ? ' (con PIN)' : '') + ': ' + ${a.motivo}">Anulado</span>
+                    <span class="tag tag-alerta" th:if="${a.cobrado.signum() > 0}">Estaba cobrado</span>
+                </li>
+                <li th:each="d : ${ind.descuentos}">
+                    <a th:href="@{/caja/pedido/{id}(id=${d.pedidoId})}"><strong th:text="'#' + ${d.numero}">#7</strong></a>
+                    <span th:text="(${d.cortesia} ? 'Cortesía' : 'Descuento S/ ' + ${#numbers.formatDecimal(d.descuento, 1, 'COMMA', 2, 'POINT')}) + ' por ' + ${d.aplicadoPor} + ': ' + ${d.motivo}">Descuento</span>
+                </li>
+            </ul>
+        </section>
+
+        <section class="panel">
+            <div class="panel-titulo"><h2>Shawarmas más pedidos hoy</h2></div>
+            <p class="ayuda" th:if="${top.isEmpty()}">Todavía no hay ventas hoy.</p>
+            <th:block th:unless="${top.isEmpty()}" th:with="maximo=${top[0].cantidad}">
+                <div class="barra-h" th:each="t : ${top}">
+                    <span th:text="${t.nombre}">Clásico</span>
+                    <div class="pista"><div class="relleno" th:style="'width:' + ${t.cantidad * 100 / maximo} + '%'"></div></div>
+                    <strong class="num" th:text="${t.cantidad}">12</strong>
+                </div>
+            </th:block>
+        </section>
+    </div>
+
+    <h2 class="subtitulo seccion-accesos">Accesos rápidos</h2>
+    <nav class="accesos" aria-label="Accesos rápidos">
+        <a class="acceso principal" th:href="@{/caja}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#circle-plus"/></svg>
+            <strong>Nuevo pedido</strong><span>Toma y cobra en caja</span></a>
+        <a class="acceso" th:href="@{/cocina}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#chef-hat"/></svg>
+            <strong>Cocina</strong><span>Comandas en vivo</span></a>
+        <a class="acceso" th:href="@{/caja/pedidos}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#receipt"/></svg>
+            <strong>Pedidos</strong><span>Cobra y entrega</span></a>
+        <a class="acceso" th:href="@{/caja/cierre}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#wallet"/></svg>
+            <strong>Cierre</strong><span>Cuadra la caja</span></a>
+        <a class="acceso" th:href="@{/admin/ventas}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#chart-column"/></svg>
+            <strong>Ventas</strong><span>Reportes y Excel</span></a>
+        <a class="acceso" th:href="@{/admin/carta}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clipboard-list"/></svg>
+            <strong>Carta</strong><span>Precios y agotados</span></a>
+    </nav>
+    <section class="panel" style="margin-top:16px">
+        <div class="panel-titulo"><h2>Últimos pedidos</h2><a class="enlace" th:href="@{/caja/pedidos}">Todos los de hoy</a></div>
+        <p class="ayuda" th:if="${ultimos.isEmpty()}">Todavía no hay pedidos hoy.</p>
+        <div class="tabla-envoltura" th:unless="${ultimos.isEmpty()}">
+            <table class="tabla">
+                <thead><tr><th>N°</th><th>Hora</th><th>Tipo</th><th>Pedido</th><th class="der">Total</th><th>Estado</th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${ultimos}">
+                    <td><a th:href="@{/caja/pedido/{id}(id=${p.id})}"><strong th:text="${p.etiqueta}">#5</strong></a></td>
+                    <td class="num" th:text="${#temporals.format(p.creadoEn, 'HH:mm')}">12:30</td>
+                    <td th:text="${p.tipo.etiqueta}">Delivery</td>
+                    <td th:text="${p.resumen}">2 Clásico</td>
+                    <td class="der num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total, 1, 'COMMA', 2, 'POINT')}">S/ 30.00</td>
+                    <td><span th:replace="~{fragments/layout :: estadoTag(${p})}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+</body>
+</html>

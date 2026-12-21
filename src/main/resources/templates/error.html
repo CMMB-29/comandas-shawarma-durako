@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Algo salió mal - Shawarma Durako</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Fredoka:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="login">
+    <section class="login-marca">
+        <img class="logo" th:src="@{/img/logo.png}" alt="Shawarma Durako">
+    </section>
+    <section class="login-form-lado">
+        <div class="login-caja" th:with="codigo=${status != null ? status : 500}">
+            <h1 class="titulo" th:text="${codigo == 404} ? 'No existe' : (${codigo == 403} ? 'Sin permiso' : 'Algo salió mal')">Algo salió mal</h1>
+            <p class="ayuda" style="margin-top:8px"
+               th:text="${codigo == 404} ? 'Esa página no existe. Revisa el enlace o vuelve al inicio.' : (${codigo == 403} ? 'Tu usuario no puede entrar a esta parte del sistema.' : 'El sistema tuvo un problema. Vuelve al inicio e inténtalo otra vez; si se repite, avisa al administrador.')">
+                El sistema tuvo un problema.</p>
+            <a class="btn btn-negro btn-bloque" th:href="@{/}" style="margin-top:20px">Volver al inicio</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

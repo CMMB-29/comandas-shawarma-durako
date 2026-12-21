@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mis pedidos')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('pedidos')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+<main class="main">
+    <div class="cabecera-pagina"><div><h1 class="titulo">Mis pedidos</h1><p class="ayuda">Consulta la preparación, cobra y entrega los pedidos que registraste con tu usuario.</p></div>
+        <div class="en-linea"><span id="en-vivo" class="en-vivo">Conectando…</span><a class="btn" th:href="@{/mozo}">Nuevo pedido</a></div>
+    </div>
+    <div id="zona-mis-pedidos"><section th:fragment="lista" th:attr="data-listos=${pedidos.?[estado.name() == 'LISTO'].size()}">
+        <div class="panel vacio" th:if="${pedidos.isEmpty()}"><strong>Todavía no tienes pedidos hoy</strong><span>Los pedidos que registres aparecerán aquí.</span><a class="btn" th:href="@{/mozo}">Tomar un pedido</a></div>
+        <div class="lista-pedidos">
+            <article class="tarjeta-pedido" th:each="p : ${pedidos}" th:attr="data-clave=${p.id + '-' + p.revision + '-' + p.estado.name() + '-' + p.pagado}">
+                <div class="tarjeta-cab"><span class="tarjeta-num" th:text="${p.etiqueta}"></span><span th:replace="~{fragments/layout :: estadoTag(${p})}"></span><span th:replace="~{fragments/layout :: tipoTag(${p})}"></span><th:block th:replace="~{fragments/layout :: marcas(${p})}"></th:block></div>
+                <div class="tarjeta-cuerpo"><p class="ayuda" th:text="${#temporals.format(p.creadoEn, 'HH:mm')} + (${p.cliente != null} ? ' · ' + ${p.cliente} : '')"></p>
+                    <div class="lineas"><th:block th:each="d : ${p.detalles}"><div th:replace="~{fragments/layout :: linea(${d})}"></div></th:block></div>
+                    <p class="linea-nota" th:if="${p.nota != null}" th:text="${p.nota}"></p>
+                </div>
+                <div class="tarjeta-pie"><div><strong class="tarjeta-total num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total,1,'COMMA',2,'POINT')}"></strong>
+                    <p class="pago-tag" th:if="${p.estado.name() != 'ANULADO'}" th:text="${p.pagado} ? 'Pagado' : 'Pendiente de cobro'"></p></div>
+                    <a class="btn btn-sec" th:href="@{/mozo/pedido/{id}(id=${p.id})}" th:text="${p.pagado or p.estado.name() == 'ANULADO'} ? 'Ver pedido' : 'Ver y cobrar'"></a>
+                </div>
+            </article>
+        </div>
+    </section></div>
+</main>
+<th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+<script th:inline="javascript">
+    const urlLista = /*[[@{/mozo/pedidos/lista}]]*/ '/mozo/pedidos/lista';
+    function contarPropios() {
+        const n = Number(document.querySelector('#zona-mis-pedidos [data-listos]')?.dataset.listos || 0);
+        document.querySelectorAll('[data-cuenta-listos]').forEach(e => { e.hidden = n === 0; e.textContent = n; });
+    }
+    const actualizarPropios = () => refrescar('#zona-mis-pedidos', urlLista);
+    window.mejorar = contarPropios;
+    document.addEventListener('actualizar', actualizarPropios);
+    escucharCambios(['/user/queue/pedidos'], (_, mensaje) => {
+        actualizarPropios();
+        if (String(mensaje).startsWith('LISTO:')) { aviso('Tu pedido #' + String(mensaje).split(':')[2] + ' está listo.'); sonarListo(); }
+    });
+    refrescarCada(30, '#zona-mis-pedidos', urlLista);
+    contarPropios();
+</script>
+</body></html>

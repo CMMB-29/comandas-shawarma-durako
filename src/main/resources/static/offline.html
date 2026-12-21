@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <title>Sin conexión - Shawarma Durako</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="login">
+    <section class="login-marca">
+        <img class="logo" src="/img/logo.png" alt="Shawarma Durako">
+    </section>
+    <section class="login-form-lado">
+        <div class="login-caja">
+            <h1 class="titulo">Sin conexión</h1>
+            <p class="ayuda" style="margin-top:8px">No se pudo conectar con el sistema. Revisa el Wi-Fi o los datos del celular e inténtalo otra vez.</p>
+            <button class="btn btn-negro btn-bloque" type="button" style="margin-top:20px" onclick="location.reload()">Reintentar</button>
+        </div>
+    </section>
+</main>
+<script>window.addEventListener('online', () => location.reload());</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Pedido ' + ${pedido.etiqueta})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('pedidos')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main" th:with="p=${pedido},base=${rolActual == 'MOZO'} ? '/mozo' : '/caja'">
+    <div class="cabecera-pagina">
+        <div>
+            <a class="enlace" th:href="${rolActual == 'MOZO'} ? @{/mozo/pedidos} : @{/caja/pedidos}">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#chevron-left"/></svg>Pedidos de hoy</a>
+            <div class="en-linea" style="margin-top:8px">
+                <h1 class="detalle-num" th:text="${p.etiqueta}">#12</h1>
+                <span th:replace="~{fragments/layout :: estadoTag(${p})}"></span>
+                <span th:replace="~{fragments/layout :: tipoTag(${p})}"></span>
+                <th:block th:replace="~{fragments/layout :: marcas(${p})}"></th:block>
+            </div>
+            <p class="ayuda" th:text="${#temporals.format(p.creadoEn, 'dd/MM/yyyy HH:mm')} + ', lo tomó ' + ${p.usuario.nombre}">10/11/2026 12:30</p>
+        </div>
+        <div class="en-linea">
+            <a class="btn" th:if="${p.estado.activo and rolActual != 'MOZO'}" th:href="@{/caja/pedido/{id}/editar(id=${p.id})}">Editar pedido</a>
+        </div>
+    </div>
+
+    <p class="panel aviso-perfil" th:if="${rolActual == 'MOZO'}">Puedes cobrar y entregar este pedido. Para corregirlo, anularlo o confirmar una devolución, avisa a caja o administración.</p>
+    <div class="detalle">
+        <div>
+            <section class="panel">
+                <div class="panel-titulo"><h2>Lo que pidió</h2>
+                    <span class="ayuda" th:text="${p.cantidadItems == 1} ? '1 producto' : (${p.cantidadItems} + ' productos')">3 productos</span></div>
+                <div class="lineas">
+                    <th:block th:each="d : ${p.detalles}">
+                        <div th:replace="~{fragments/layout :: linea(${d})}"></div>
+                    </th:block>
+                </div>
+                <p class="linea-nota" th:if="${p.nota != null}" style="margin-top:12px">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#sticky-note"/></svg>
+                    <th:block th:text="${p.nota}">Nota</th:block></p>
+                <div class="totales" style="margin-top:16px; border-top:2px solid var(--negro); padding-top:12px">
+                    <div><span>Subtotal</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(p.subtotal, 1, 'COMMA', 2, 'POINT')}">S/ 30.00</span></div>
+                    <div th:if="${p.conDescuento}" class="fila-descuento">
+                        <span th:text="(${p.cortesia} ? 'Cortesía' : 'Descuento') + ' · ' + ${p.descuentoMotivo}">Descuento</span>
+                        <span class="num" th:text="'− S/ ' + ${#numbers.formatDecimal(p.descuento, 1, 'COMMA', 2, 'POINT')}">− S/ 3.00</span></div>
+                    <div th:if="${p.delivery}"><span>Delivery</span>
+                        <span class="num" th:text="${p.costoDelivery.signum() == 0} ? 'Gratis' : ('S/ ' + ${#numbers.formatDecimal(p.costoDelivery, 1, 'COMMA', 2, 'POINT')})">S/ 3.00</span></div>
+                    <div class="total"><span>Total</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total, 1, 'COMMA', 2, 'POINT')}">S/ 33.00</span></div>
+                </div>
+            </section>
+
+            <section class="panel" th:if="${p.estado.enCocina and rolActual != 'MOZO'}">
+                <div class="panel-titulo"><h2>Nota para cocina</h2></div>
+                <form th:action="@{/caja/pedido/{id}/nota(id=${p.id})}" method="post" data-editar-nota>
+                    <input type="hidden" name="revision" th:value="${p.revision}">
+                    <div class="campo"><label for="nota-corregida">Corregir indicaciones</label>
+                    <input id="nota-corregida" name="nota" class="input" maxlength="200" th:value="${p.nota}" placeholder="Ej.: entregar las salsas aparte"></div>
+                    <button class="btn btn-sec btn-peq" type="submit">Guardar y avisar a cocina</button>
+                </form>
+            </section>
+
+            <section class="panel" th:if="${p.cliente != null or p.telefono != null or p.direccion != null}">
+                <div class="panel-titulo"><h2>Cliente</h2></div>
+                <p class="dato-cliente" th:if="${p.cliente != null}">
+                    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#user"/></svg><span th:text="${p.cliente}">Ana</span></p>
+                <p class="dato-cliente" th:if="${p.telefono != null}">
+                    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#phone"/></svg>
+                    <a th:href="'tel:' + ${#strings.replace(p.telefono, ' ', '')}" th:text="${p.telefono}">999 999 999</a></p>
+                <p class="dato-cliente" th:if="${p.direccion != null}">
+                    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#map-pin"/></svg><span th:text="${p.direccion}">Av. 123</span></p>
+            </section>
+        </div>
+
+        <div>
+            <section class="panel">
+                <div class="panel-titulo"><h2>Pago</h2></div>
+                <p class="ayuda" th:text="${p.estado.name() == 'ANULADO'} ? 'Pedido anulado' : 'Falta cobrar'">Falta cobrar</p>
+                <p class="saldo-grande num" th:unless="${p.estado.name() == 'ANULADO'}" th:classappend="${saldo.signum() == 0} ? 'cero'"
+                   th:text="'S/ ' + ${#numbers.formatDecimal(saldo, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</p>
+                <ul class="lista-pagos" th:unless="${pagos.isEmpty()}" style="margin-top:12px">
+                    <li th:each="pg : ${pagos}">
+                        <span><th:block th:text="${pg.metodo.etiqueta} + ', ' + ${#temporals.format(pg.creadoEn, 'HH:mm')}">Yape, 12:31</th:block>
+                            <small class="ayuda-chica pago-detalle" th:text="(${pg.usuario != null} ? 'Cobró ' + ${pg.usuario.nombre} : '')
+                                + (${pg.referencia != null} ? ' · Op. ' + ${pg.referencia} : '')
+                                + (${pg.vuelto.signum() > 0} ? ' · Pagó con S/ ' + ${#numbers.formatDecimal(pg.recibido, 1, 'COMMA', 2, 'POINT')} + ', vuelto S/ ' + ${#numbers.formatDecimal(pg.vuelto, 1, 'COMMA', 2, 'POINT')} : '')"></small></span>
+                        <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(pg.monto, 1, 'COMMA', 2, 'POINT')}">S/ 33.00</strong>
+                    </li>
+                </ul>
+                <div class="en-linea" style="margin-top:16px" th:if="${p.estado.name() != 'ANULADO'}">
+                    <button type="button" class="btn" th:if="${saldo.signum() > 0}" data-cobrar data-recargar
+                            th:attr="data-id=${p.id},data-numero=${p.numero},data-saldo=${saldo},data-url=${rolActual == 'MOZO'} ? @{/mozo/pedido/{id}/cobrar(id=${p.id})} : @{/caja/pedido/{id}/cobrar(id=${p.id})}">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#hand-coins"/></svg>Cobrar</button>
+                    <button type="button" class="btn btn-verde" th:if="${p.pagado and p.estado.activo}" data-accion data-recargar
+                            th:attr="data-url=${rolActual == 'MOZO'} ? @{/mozo/pedido/{id}/entregar(id=${p.id})} : @{/caja/pedido/{id}/entregar(id=${p.id})},data-ok='Pedido ' + ${p.etiqueta} + ' entregado.',
+                                     data-confirmar=${p.estado.enCocina} ? 'La cocina todavía no lo marcó como listo. ¿Lo entregas igual?' : null">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#check-check"/></svg>Entregar</button>
+                </div>
+                <div class="aviso-anulado" th:if="${p.estado.name() == 'ANULADO'}">
+                    <strong>Anulado:</strong> <th:block th:text="${p.motivoAnulado}">el cliente se fue</th:block>
+                    <p class="ayuda-chica" th:if="${p.anuladoPor != null}"
+                       th:text="'Por ' + ${p.anuladoPor} + (${p.anuladoEn != null} ? ' a las ' + ${#temporals.format(p.anuladoEn, 'HH:mm')} : '')
+                                + (${p.autorizadoPor != null} ? ' · Autorizado con ' + ${p.autorizadoPor} : '')"></p>
+                </div>
+            </section>
+
+            <section class="panel" th:if="${p.delivery and p.estado.activo and rolActual != 'MOZO'}">
+                <div class="panel-titulo"><h2>Delivery</h2></div>
+                <p class="ayuda" th:if="${p.enCamino}" th:text="'Salió a las ' + ${#temporals.format(p.enCaminoEn, 'HH:mm')} + ' con ' + ${p.repartidor} + '.'"></p>
+                <p class="ayuda" th:unless="${p.enCamino}">Cuando salga, registra quién lo lleva. Si paga al recibir, cóbralo al volver el repartidor.</p>
+                <button type="button" class="btn btn-sec btn-peq" style="margin-top:12px" data-accion data-recargar data-campo="repartidor"
+                        data-etiqueta="Quién lo lleva" data-boton="Registrar salida"
+                        th:attr="data-url=@{/caja/pedido/{id}/en-camino(id=${p.id})},data-titulo='Delivery ' + ${p.etiqueta},
+                                 data-motivo='Escribe el nombre del repartidor.',data-valor=${p.repartidor},data-ok='Pedido ' + ${p.etiqueta} + ' en camino.'">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#bike"/></svg>
+                    <th:block th:text="${p.enCamino} ? 'Cambiar repartidor' : 'Salió con el repartidor'">Salió</th:block></button>
+            </section>
+
+            <section class="panel" th:if="${rolActual != 'MOZO' and p.estado.activo}">
+                <div class="panel-titulo"><h2>Descuento o cortesía</h2>
+                    <span class="num" th:if="${p.conDescuento}" th:text="'− S/ ' + ${#numbers.formatDecimal(p.descuento, 1, 'COMMA', 2, 'POINT')}"></span></div>
+                <form class="form-descuento" data-descuento th:action="@{/caja/pedido/{id}/descuento(id=${p.id})}">
+                    <div class="fila-campos">
+                        <div class="campo"><label th:for="'dt-' + ${p.id}">Tipo</label>
+                            <select th:id="'dt-' + ${p.id}" name="descuentoTipo" class="select">
+                                <option value="MONTO">En soles</option><option value="PORCENTAJE">En porcentaje</option></select></div>
+                        <div class="campo"><label th:for="'dv-' + ${p.id}">Valor</label>
+                            <input th:id="'dv-' + ${p.id}" name="descuentoValor" class="input num" inputmode="decimal" autocomplete="off"
+                                   th:value="${p.conDescuento} ? ${p.descuento} : ''" placeholder="0.00"></div>
+                    </div>
+                    <div class="campo"><label th:for="'dm-' + ${p.id}">Motivo</label>
+                        <input th:id="'dm-' + ${p.id}" name="descuentoMotivo" class="input" maxlength="120" th:value="${p.descuentoMotivo}"
+                               placeholder="Ej.: cliente frecuente"></div>
+                    <p class="ayuda-chica" th:if="${!pagos.isEmpty()}">Si ya está cobrado y el descuento obliga a devolver dinero, se pedirá el PIN del administrador.</p>
+                    <div class="en-linea" style="margin-top:10px">
+                        <button class="btn btn-sec btn-peq" type="submit">Aplicar</button>
+                        <button class="btn btn-fantasma btn-peq" type="submit" name="quitar" value="1" th:if="${p.conDescuento}">Quitar descuento</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="panel" th:unless="${devoluciones.isEmpty()}">
+                <div class="panel-titulo"><h2>Devoluciones</h2></div>
+                <p class="ayuda">Devuelve cada pago por su medio original y luego confirma.</p>
+                <ul class="lista-pagos"><li th:each="d : ${devoluciones}">
+                    <span th:text="${d.metodo} + (${d.confirmado_en == null} ? ' · Pendiente' : ' · Devuelto')"></span>
+                    <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(d.monto, 1, 'COMMA', 2, 'POINT')}"></strong>
+                </li></ul>
+                <button th:if="${rolActual != 'MOZO' and devoluciones.?[confirmado_en == null].size() > 0}" type="button" class="btn btn-sec" data-accion data-recargar
+                    th:attr="data-url=@{/caja/pedido/{id}/devolucion(id=${p.id})}" data-confirmar="¿Ya devolviste todos los pagos por sus medios originales?" data-boton="Confirmar devolución">Confirmar dinero devuelto</button>
+            </section>
+            <section class="panel">
+                <div class="panel-titulo"><h2>Tiempos</h2></div>
+                <div class="tiempos">
+                    <div><span>Pedido</span><span class="num" th:text="${#temporals.format(p.creadoEn, 'HH:mm')}">12:30</span></div>
+                    <div th:if="${p.preparandoEn != null}"><span>Empezó la cocina</span><span class="num" th:text="${#temporals.format(p.preparandoEn, 'HH:mm')}">12:31</span></div>
+                    <div th:if="${p.listoEn != null}"><span>Listo</span><span class="num" th:text="${#temporals.format(p.listoEn, 'HH:mm')}">12:38</span></div>
+                    <div th:if="${p.entregadoEn != null}"><span>Entregado</span><span class="num" th:text="${#temporals.format(p.entregadoEn, 'HH:mm')}">12:40</span></div>
+                    <div th:if="${p.minutosPreparacion != null}"><span>Tardó la cocina</span><strong class="num" th:text="${p.minutosPreparacion} + ' min'">8 min</strong></div>
+                </div>
+            </section>
+
+            <section class="panel" th:if="${rolActual != 'MOZO' and p.estado.name() != 'ANULADO' and (p.estado.activo or rolActual == 'ADMIN')}">
+                <div class="panel-titulo"><h2>Anular</h2></div>
+                <p class="ayuda">Si el cliente se fue o el pedido se registró mal. Queda en el historial con el motivo.</p>
+                <button type="button" class="btn btn-peligro btn-peq" style="margin-top:12px" data-accion data-recargar
+                        th:attr="data-url=@{/caja/pedido/{id}/anular(id=${p.id})},data-titulo='Anular pedido ' + ${p.etiqueta},
+                                 data-motivo=${!pagos.isEmpty()} ? ('Ya está cobrado: tendrás que devolver el dinero' + (${rolActual != 'ADMIN'} ? ' y se pedirá el PIN del administrador' : '') + '. Escribe por qué se anula.') : 'Escribe por qué se anula.',
+                                 data-ok='Pedido ' + ${p.etiqueta} + ' anulado.'">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#ban"/></svg>Anular pedido</button>
+            </section>
+        </div>
+    </div>
+    <details class="panel historial-pedidos" th:unless="${movimientos.isEmpty()}">
+        <summary>Historial de acciones</summary>
+        <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+        <tbody><tr th:each="m : ${movimientos}"><td th:text="${m.creado_en}"></td><td th:text="${m.usuario}"></td><td th:text="${m.accion}"></td><td th:text="${m.detalle}"></td></tr></tbody></table></div>
+    </details>
+</main>
+<script>
+    // Descuento sobre un pedido ya registrado (si devuelve dinero cobrado, enviar() pide el PIN)
+    document.addEventListener('submit', async e => {
+        const f = e.target.closest('[data-descuento]');
+        if (!f) return;
+        e.preventDefault();
+        const datos = new URLSearchParams(new FormData(f));
+        if (e.submitter && e.submitter.name === 'quitar') { datos.set('descuentoValor', '0'); }
+        f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try {
+            const r = await enviar(f.action, datos);
+            aviso('Total actualizado: ' + soles(r.total) + (Number(r.devolver) > 0 ? '. Devuelve ' + soles(r.devolver) + ' y confírmalo.' : '.'));
+            setTimeout(() => location.reload(), 500);
+        } catch (err) {
+            aviso(err.message, 'error');
+            f.querySelectorAll('button').forEach(b => { b.disabled = false; });
+        }
+    });
+</script>
+</body>
+</html>

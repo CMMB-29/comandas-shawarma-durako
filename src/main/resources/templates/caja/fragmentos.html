@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Un pedido como tarjeta (lista de pedidos de hoy). saldo = lo que falta cobrar -->
+<article th:fragment="tarjeta(p, saldo)" class="tarjeta-pedido" th:with="devolver=${devolucionesPendientes[p.id] ?: 0}"
+         th:attr="data-clave=${p.id + '-' + p.estado.name() + '-' + p.pagado + '-' + p.revision + '-' + (p.enCamino ? 'c' : '')},
+                  data-estado=${p.estado.name()},
+                  data-tipo=${p.tipo.name()},
+                  data-pagado=${p.pagado},
+                  data-creado=${#temporals.format(p.creadoEn, 'yyyy-MM-dd''T''HH:mm:ss')},
+                  data-buscar=${p.etiqueta + ' ' + (p.cliente ?: '') + ' ' + (p.telefono ?: '') + ' ' + p.resumen}">
+    <div class="tarjeta-cab">
+        <span class="tarjeta-num" th:text="${p.etiqueta}">#12</span>
+        <span th:replace="~{fragments/layout :: estadoTag(${p})}"></span>
+        <span th:replace="~{fragments/layout :: tipoTag(${p})}"></span>
+        <th:block th:replace="~{fragments/layout :: marcas(${p})}"></th:block>
+        <div class="tarjeta-espera" data-espera hidden><svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clock"/></svg><span data-espera-texto></span></div>
+    </div>
+    <div class="tarjeta-cuerpo">
+        <p class="ayuda-chica" th:text="'Tomó: ' + ${p.usuario.nombre}"></p>
+        <div class="tarjeta-cliente" th:if="${p.cliente != null or p.telefono != null or p.direccion != null}">
+            <span th:if="${p.cliente != null}"><svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#user"/></svg>
+                <th:block th:text="${p.cliente}">Ana</th:block></span>
+            <span th:if="${p.telefono != null}"><svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#phone"/></svg>
+                <a th:href="'tel:' + ${#strings.replace(p.telefono, ' ', '')}" th:text="${p.telefono}">999 999 999</a></span>
+            <span th:if="${p.direccion != null}"><svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#map-pin"/></svg>
+                <th:block th:text="${p.direccion}">Av. Siempre Viva 123</th:block></span>
+        </div>
+        <div class="lineas">
+            <th:block th:each="d : ${p.detalles}">
+                <div th:replace="~{fragments/layout :: linea(${d})}"></div>
+            </th:block>
+        </div>
+        <p class="linea-nota" th:if="${p.nota != null}">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#sticky-note"/></svg>
+            <th:block th:text="${p.nota}">Nota</th:block></p>
+    </div>
+    <div class="tarjeta-pie">
+        <div>
+            <div class="tarjeta-total num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total, 1, 'COMMA', 2, 'POINT')}">S/ 33.00</div>
+            <span class="pago-tag pagado" th:if="${p.pagado}">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#check"/></svg>Pagado</span>
+            <span class="pago-tag falta" th:if="${!p.pagado and devolver == 0}"
+                  th:text="'Falta cobrar S/ ' + ${#numbers.formatDecimal(saldo, 1, 'COMMA', 2, 'POINT')}">Falta cobrar S/ 33.00</span>
+        </div>
+        <p class="pago-tag falta" th:if="${devolver > 0}" th:text="'Pendiente devolver S/ ' + ${#numbers.formatDecimal(devolver, 1, 'COMMA', 2, 'POINT')}"></p>
+        <div class="tarjeta-acciones">
+            <button type="button" class="btn btn-peq" th:unless="${p.pagado}" data-cobrar
+                    th:attr="data-id=${p.id},data-numero=${p.numero},data-saldo=${saldo}">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#hand-coins"/></svg>Cobrar</button>
+            <button type="button" class="btn btn-verde btn-peq" th:if="${p.pagado}" data-accion
+                    th:attr="data-url=@{/caja/pedido/{id}/entregar(id=${p.id})},data-ok='Pedido ' + ${p.etiqueta} + ' entregado.',
+                             data-confirmar=${p.estado.enCocina} ? 'La cocina todavía no lo marcó como listo. ¿Lo entregas igual?' : null,
+                             data-boton=${p.estado.enCocina} ? 'Entregar igual' : null">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#check-check"/></svg>Entregar</button>
+            <button type="button" class="btn btn-sec btn-peq" th:if="${p.delivery and p.estado.name() == 'LISTO' and !p.enCamino}" data-accion
+                    data-campo="repartidor" data-etiqueta="Quién lo lleva" data-boton="Registrar salida"
+                    th:attr="data-url=@{/caja/pedido/{id}/en-camino(id=${p.id})},data-titulo='Delivery ' + ${p.etiqueta},
+                             data-motivo='Escribe el nombre del repartidor.',data-ok='Pedido ' + ${p.etiqueta} + ' en camino.'">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#bike"/></svg>Salió</button>
+            <a class="enlace tarjeta-ver" th:href="@{/caja/pedido/{id}(id=${p.id})}">Ver detalle</a>
+        </div>
+    </div>
+</article>
+
+</body>
+</html>

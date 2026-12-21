@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mi cuenta')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('cuenta')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main main-estrecho">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Mi cuenta</h1>
+            <p class="ayuda" th:text="${u.nombre} + ' · ' + ${u.username} + ' · ' + ${u.rol.etiqueta}">Ana · ana · Caja</p>
+        </div>
+    </div>
+
+    <section class="panel" style="margin-bottom:16px">
+        <div class="panel-titulo"><h2>Apariencia en este equipo</h2></div>
+        <p class="ayuda">Cada equipo guarda su tema: la tablet de la cocina, la caja y tu celular pueden verse distinto.</p>
+        <div class="selector-tema" role="radiogroup" aria-label="Tema">
+            <label><input type="radio" name="tema" value="claro"><strong>Claro</strong><small>Fondo blanco, para el día.</small></label>
+            <label><input type="radio" name="tema" value="oscuro"><strong>Nocturno</strong><small>Fondo oscuro, cansa menos de noche.</small></label>
+            <label><input type="radio" name="tema" value="auto"><strong>Automático</strong><small>Sigue la configuración del equipo.</small></label>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-titulo"><h2>Cambiar mi contraseña</h2></div>
+        <p class="ayuda">Al cambiarla se cierra tu sesión en los demás equipos; en este sigues dentro.</p>
+        <form th:action="@{/cuenta/password}" method="post" style="margin-top:12px">
+            <div class="campo"><label for="actual">Contraseña actual</label>
+                <div class="password-envoltura">
+                    <input id="actual" name="actual" type="password" class="input" required autocomplete="current-password">
+                    <button type="button" class="ver-password" data-ver-password aria-label="Mostrar contraseña">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#eye"/></svg></button>
+                </div></div>
+            <div class="campo"><label for="nueva">Contraseña nueva</label>
+                <div class="password-envoltura">
+                    <input id="nueva" name="nueva" type="password" class="input" minlength="8" maxlength="72" required autocomplete="new-password">
+                    <button type="button" class="ver-password" data-ver-password aria-label="Mostrar contraseña">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#eye"/></svg></button>
+                </div>
+                <span class="ayuda-chica">Mínimo 8 caracteres.</span></div>
+            <div class="campo"><label for="confirmar">Repite la contraseña nueva</label>
+                <input id="confirmar" name="confirmar" type="password" class="input" minlength="8" maxlength="72" required autocomplete="new-password"></div>
+            <button class="btn" type="submit" style="margin-top:16px">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#key-round"/></svg>Cambiar contraseña</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

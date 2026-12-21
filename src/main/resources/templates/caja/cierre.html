@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cierre de caja')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('cierre')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Cierre de caja</h1>
+            <p class="ayuda" th:text="${r.hoy} ? ('Hoy, ' + ${#temporals.format(r.fecha, 'dd/MM/yyyy')}) : ('Día ' + ${#temporals.format(r.fecha, 'dd/MM/yyyy')})">Hoy, 10/11/2026</p>
+        </div>
+        <form th:action="@{/caja/cierre}" method="get" class="en-linea">
+            <a class="btn btn-sec btn-icono btn-peq" th:href="@{/caja/cierre(fecha=${r.fecha.minusDays(1)})}" aria-label="Día anterior">
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#chevron-left"/></svg></a>
+            <input type="date" name="fecha" class="input" th:value="${r.fecha}" aria-label="Fecha" style="width:auto"
+                   onchange="this.form.requestSubmit()">
+            <a class="btn btn-sec btn-icono btn-peq" th:unless="${r.hoy}" th:href="@{/caja/cierre(fecha=${r.fecha.plusDays(1)})}"
+               aria-label="Día siguiente">
+                <svg class="ic" aria-hidden="true" style="rotate:180deg"><use href="/img/iconos.svg#chevron-left"/></svg></a>
+        </form>
+    </div>
+
+    <!-- Apertura: con cuánto sencillo empezó la caja -->
+    <section class="panel apertura" th:if="${r.hoy and r.cierre == null}" id="apertura">
+        <div class="apertura-cuerpo">
+            <div>
+                <h2 th:text="${r.apertura == null} ? 'Abrir la caja' : 'Caja abierta'">Abrir la caja</h2>
+                <p class="ayuda" th:if="${r.apertura == null}">Registra el sencillo con el que empiezas. Al cerrar se suma a lo que debe haber en el cajón.</p>
+                <p class="ayuda" th:if="${r.apertura != null}"
+                   th:text="'Fondo inicial S/ ' + ${#numbers.formatDecimal(r.apertura.fondo, 1, 'COMMA', 2, 'POINT')} + ', registrado por ' + ${r.apertura.usuario.nombre} + ' a las ' + ${#temporals.format(r.apertura.creadoEn, 'HH:mm')} + '.'"></p>
+            </div>
+            <form th:action="@{/caja/cierre/apertura}" method="post" class="en-linea">
+                <div class="input-soles"><input name="fondo" class="input num" inputmode="decimal" required aria-label="Fondo inicial"
+                       th:value="${r.apertura != null} ? ${r.apertura.fondo} : ''" placeholder="0.00" style="width:130px"></div>
+                <button class="btn" th:classappend="${r.apertura != null} ? 'btn-sec'" type="submit"
+                        th:text="${r.apertura == null} ? 'Abrir caja' : 'Corregir fondo'">Abrir caja</button>
+            </form>
+        </div>
+    </section>
+
+    <div class="panel" th:if="${r.devolucionesPendientes.signum() > 0}" style="margin-bottom:16px;border-color:var(--ambar)">
+        <strong th:text="'Pendiente de devolver: S/ ' + ${#numbers.formatDecimal(r.devolucionesPendientes, 1, 'COMMA', 2, 'POINT')}"></strong>
+        <p class="ayuda">Este dinero sigue incluido en caja hasta confirmar su devolución. Revisa los pedidos anulados y registra la entrega del dinero.</p>
+        <a class="enlace" th:href="@{/caja/pedidos}">Revisar pedidos</a>
+    </div>
+    <section class="panel cierre-comprobante" th:if="${r.cierre != null}">
+        <div><h2>Comprobante del cierre final</h2><p class="ayuda">Usa los importes guardados al cerrar. Si hubo movimientos posteriores, vuelve a guardar el cierre para actualizarlos.</p></div>
+        <div class="en-linea">
+            <a class="btn" th:href="@{/caja/cierre/ticket(fecha=${r.cierre.fecha},formato='ticket')}" target="_blank" rel="noopener">Ticket de cierre</a>
+            <a class="btn btn-sec" th:href="@{/caja/cierre/ticket(fecha=${r.cierre.fecha},formato='pdf')}" target="_blank" rel="noopener">Cierre para PDF</a>
+        </div>
+    </section>
+    <p class="ayuda" th:unless="${r.cierre != null}" style="margin-bottom:16px">Guarda el cierre de caja para habilitar su ticket final o la impresión en PDF.</p>
+    <!-- Estado del cierre -->
+    <div class="panel" th:if="${r.cierre != null}" style="margin-bottom:16px;border-color:var(--verde);background:var(--verde-suave)">
+        <div class="en-linea">
+            <svg class="ic ic-lg" aria-hidden="true"><use href="/img/iconos.svg#circle-check"/></svg>
+            <div>
+                <strong>Cierre guardado</strong>
+                <p class="ayuda" th:text="'Cerrada a las ' + ${#temporals.format(r.cierre.cerradoEn, 'HH:mm')} + ' por ' + ${r.cierre.usuario.nombre}">Cerrada a las 22:10</p>
+                <p class="ayuda" th:if="${r.cierre.observacion != null}" th:text="${r.cierre.observacion}">Observación</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="columnas">
+        <!-- Ventas del día -->
+        <section class="panel">
+            <div class="panel-titulo"><h2>Movimientos del día</h2>
+                <span class="ayuda" th:text="${r.pedidos == 1} ? '1 pedido' : (${r.pedidos} + ' pedidos')">23 pedidos</span></div>
+            <div class="totales">
+                <div><span>Efectivo</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.ventasEfectivo, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div><span>Yape</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.ventasYape, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div><span>Plin</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.ventasPlin, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div><span>Tarjeta</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.ventasTarjeta, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div class="total" style="margin-top:8px"><span>Vendido</span>
+                    <span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.totalVendido, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+            </div>
+            <div class="totales totales-efectivo">
+                <div><span>Fondo inicial</span><span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.fondo, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div><span>Cobros netos en efectivo</span><span class="num" th:text="'+ S/ ' + ${#numbers.formatDecimal(r.ventasEfectivo, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <div><span>Gastos del día</span><span class="num" th:text="'− S/ ' + ${#numbers.formatDecimal(r.totalGastos, 1, 'COMMA', 2, 'POINT')}">− S/ 0.00</span></div>
+                <div class="total"><span>Debe haber en el cajón</span>
+                    <span class="num" th:text="'S/ ' + ${#numbers.formatDecimal(r.efectivoEsperado, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+            </div>
+            <ul class="notas-cierre">
+                <li>«Vendido» suma los pedidos <b>de este día</b> ya cobrados. Los medios de pago suman los cobros <b>hechos este día</b> menos devoluciones confirmadas.</li>
+                <li th:if="${r.cobrosAnteriores.signum() > 0}" th:text="'Incluye S/ ' + ${#numbers.formatDecimal(r.cobrosAnteriores, 1, 'COMMA', 2, 'POINT')} + ' cobrados hoy de pedidos de días anteriores (por eso los cobros pueden superar lo vendido).'"></li>
+                <li th:if="${r.descuentos.signum() > 0}" th:text="'Descuentos y cortesías del día: S/ ' + ${#numbers.formatDecimal(r.descuentos, 1, 'COMMA', 2, 'POINT')} + '.'"></li>
+                <li th:if="${r.anulaciones > 0}" th:text="${r.anulaciones == 1} ? '1 pedido anulado hoy.' : (${r.anulaciones} + ' pedidos anulados hoy.')"></li>
+            </ul>
+        </section>
+
+        <div>
+            <!-- Gastos -->
+            <section class="panel" id="gastos">
+                <div class="panel-titulo"><h2>Gastos del día</h2>
+                    <span class="num" th:unless="${r.gastos.isEmpty()}"
+                          th:text="'S/ ' + ${#numbers.formatDecimal(r.totalGastos, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span></div>
+                <p class="ayuda" th:if="${r.gastos.isEmpty()}">No hay gastos registrados.</p>
+                <ul class="lista-pagos" th:unless="${r.gastos.isEmpty()}">
+                    <li th:each="g : ${r.gastos}" style="align-items:center">
+                        <span><span th:text="${g.descripcion}">Balón de gas</span><br>
+                            <small class="ayuda-chica" th:text="${g.usuario.nombre}">Ana</small></span>
+                        <span class="en-linea">
+                            <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(g.monto, 1, 'COMMA', 2, 'POINT')}">S/ 60.00</strong>
+                            <form th:if="${r.hoy}" th:action="@{/caja/cierre/gasto/{id}/eliminar(id=${g.id})}" method="post"
+                                  data-confirmar="Se quitará este gasto del día." data-confirmar-accion="Quitar">
+                                <button class="btn btn-sec btn-icono btn-peq" type="submit" aria-label="Quitar gasto">
+                                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#trash-2"/></svg></button>
+                            </form>
+                        </span>
+                    </li>
+                </ul>
+                <form th:if="${r.hoy}" th:action="@{/caja/cierre/gasto}" method="post" style="margin-top:14px">
+                    <div class="fila-campos">
+                        <div class="campo"><label for="g-desc">En qué se gastó</label>
+                            <input id="g-desc" name="descripcion" class="input" maxlength="120" required placeholder="Gas, pollo, tortillas…"></div>
+                        <div class="campo"><label for="g-monto">Monto</label>
+                            <div class="input-soles"><input id="g-monto" name="monto" class="input num" inputmode="decimal" required placeholder="0.00"></div></div>
+                    </div>
+                    <button class="btn btn-sec" type="submit" style="margin-top:12px">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#plus"/></svg>Agregar gasto</button>
+                </form>
+            </section>
+
+            <!-- Cerrar caja (solo hoy) -->
+            <section class="panel" th:if="${r.hoy}">
+                <div class="panel-titulo"><h2 th:text="${r.cierre == null} ? 'Cerrar la caja' : 'Actualizar cierre'">Cerrar la caja</h2></div>
+                <p class="ayuda">Cuenta el efectivo del cajón y escríbelo: el sistema te dice si cuadra, sobra o falta.</p>
+                <form th:action="@{/caja/cierre}" method="post" data-cierre
+                      th:attr="data-esperado=${r.efectivoEsperado}"
+                      data-confirmar="Se guardará el cierre con los movimientos registrados de hoy." data-confirmar-accion="Guardar cierre">
+                    <div class="campo" style="margin-top:14px"><label for="contado">Efectivo contado en el cajón</label>
+                        <div class="input-soles"><input id="contado" name="contado" class="input num" inputmode="decimal" autocomplete="off"
+                               placeholder="0.00" th:value="${contadoEscrito != null} ? ${contadoEscrito} : (${r.cierre != null and r.cierre.contado != null} ? ${r.cierre.contado} : '')"></div>
+                        <p class="resultado-conteo" data-resultado-conteo aria-live="polite"></p>
+                    </div>
+                    <details class="contador-billetes">
+                        <summary>Contar por billetes y monedas</summary>
+                        <div class="billetes" data-billetes>
+                            <label th:each="d : ${ {'200','100','50','20','10','5','2','1','0.50','0.20','0.10'} }">
+                                <span th:text="'S/ ' + ${d}">S/ 200</span>
+                                <input type="number" min="0" step="1" class="input num" inputmode="numeric" th:attr="data-valor=${d}" placeholder="0">
+                            </label>
+                        </div>
+                    </details>
+                    <div class="campo" style="margin-top:14px"><label for="observacion">Observación <span class="ayuda-chica">(obligatoria si sobra o falta)</span></label>
+                        <input id="observacion" name="observacion" class="input" maxlength="255" placeholder="Algún detalle del cierre"
+                               th:value="${observacionEscrita != null} ? ${observacionEscrita} : (${r.cierre != null} ? ${r.cierre.observacion} : '')"></div>
+                    <button class="btn btn-negro btn-bloque btn-grande" type="submit" style="margin-top:14px">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#lock"/></svg>
+                        <th:block th:text="${r.cierre == null} ? 'Cerrar caja' : 'Actualizar cierre'">Cerrar caja</th:block></button>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <!-- Rendición: lo que cobró cada persona -->
+    <section class="panel" th:unless="${r.rendicion.isEmpty()}" style="margin-top:16px" id="rendicion">
+        <div class="panel-titulo"><h2>Rendición por persona</h2>
+            <span class="ayuda">Cada uno entrega el efectivo que cobró, menos los gastos que pagó de la caja.</span></div>
+        <div class="tabla-envoltura">
+            <table class="tabla">
+                <thead><tr><th>Persona</th><th class="der">Cobros</th><th class="der">Efectivo</th><th class="der">Yape</th><th class="der">Plin</th>
+                    <th class="der">Tarjeta</th><th class="der">Gastos</th><th class="der">Efectivo a entregar</th></tr></thead>
+                <tbody>
+                <tr th:each="x : ${r.rendicion}">
+                    <td><strong th:text="${x.nombre}">Ana</strong></td>
+                    <td class="der num" th:text="${x.cobros}">5</td>
+                    <td class="der num" th:text="${#numbers.formatDecimal(x.efectivo, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                    <td class="der num" th:text="${#numbers.formatDecimal(x.yape, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                    <td class="der num" th:text="${#numbers.formatDecimal(x.plin, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                    <td class="der num" th:text="${#numbers.formatDecimal(x.tarjeta, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                    <td class="der num" th:text="${x.gastos.signum() > 0} ? ('− ' + ${#numbers.formatDecimal(x.gastos, 1, 'COMMA', 2, 'POINT')}) : '—'">—</td>
+                    <td class="der num"><strong th:text="'S/ ' + ${#numbers.formatDecimal(x.efectivoAEntregar, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</strong></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Cierres anteriores -->
+    <section class="panel" th:unless="${ultimos.isEmpty()}" style="margin-top:16px">
+        <div class="panel-titulo"><h2>Últimos cierres</h2></div>
+        <div class="tabla-envoltura">
+            <table class="tabla">
+                <thead><tr><th>Día</th><th class="der">Vendido</th><th class="der">Cobrado neto</th><th class="der">Gastos</th><th class="der">Efectivo neto</th><th class="der">Diferencia</th><th>Cerró</th><th>Comprobante</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${ultimos}">
+                    <td><a th:href="@{/caja/cierre(fecha=${c.fecha})}" th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy')}">09/11/2026</a></td>
+                    <td class="der num" th:text="${c.totalVendido != null} ? ('S/ ' + ${#numbers.formatDecimal(c.totalVendido, 1, 'COMMA', 2, 'POINT')}) : '—'">S/ 600.00</td>
+                    <td class="der num" th:text="'S/ ' + ${#numbers.formatDecimal(c.cobrosNetos, 1, 'COMMA', 2, 'POINT')}">S/ 600.00</td>
+                    <td class="der num" th:text="'S/ ' + ${#numbers.formatDecimal(c.gastos, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
+                    <td class="der num" th:text="'S/ ' + ${#numbers.formatDecimal(c.efectivoNeto, 1, 'COMMA', 2, 'POINT')}">S/ 600.00</td>
+                    <td class="der num" th:classappend="${c.conteoRegistrado and c.diferencia.signum() < 0} ? 'bajo' : (${c.conteoRegistrado and c.diferencia.signum() > 0} ? 'subio' : '')"
+                        th:text="${c.conteoRegistrado} ? (${c.diferencia.signum() == 0} ? 'Cuadra' : ((${c.diferencia.signum() < 0} ? '− ' : '+ ') + ${#numbers.formatDecimal(c.diferencia.abs(), 1, 'COMMA', 2, 'POINT')})) : 'Sin conteo'">Cuadra</td>
+                    <td th:text="${c.usuario.nombre}">Ana</td>
+                    <td><a class="enlace" th:href="@{/caja/cierre/ticket(fecha=${c.fecha},formato='pdf')}" target="_blank" rel="noopener">Ver cierre</a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script>
+    // Conteo: suma billetes y monedas, y muestra al toque si cuadra, sobra o falta (app.js carga con defer)
+    document.addEventListener('DOMContentLoaded', function () {
+        const f = document.querySelector('[data-cierre]');
+        if (!f) return;
+        const contado = f.querySelector('#contado');
+        const resultado = f.querySelector('[data-resultado-conteo]');
+        const esperado = Math.round(Number(f.dataset.esperado || 0) * 100);
+        function revisar() {
+            const v = contado.value.trim();
+            if (!v) { resultado.textContent = 'Debe haber ' + soles(esperado / 100) + '.'; resultado.className = 'resultado-conteo'; return; }
+            const c = Math.round((parseFloat(v.replace(',', '.')) || 0) * 100);
+            const dif = c - esperado;
+            resultado.textContent = dif === 0 ? 'La caja cuadra.' : (dif < 0 ? 'Falta ' : 'Sobra ') + soles(Math.abs(dif) / 100) + '.';
+            resultado.className = 'resultado-conteo ' + (dif === 0 ? 'cuadra' : dif < 0 ? 'falta' : 'sobra');
+        }
+        f.querySelector('[data-billetes]').addEventListener('input', () => {
+            let total = 0;
+            f.querySelectorAll('[data-billetes] input').forEach(i => { total += Math.round(Number(i.dataset.valor) * 100) * (parseInt(i.value, 10) || 0); });
+            contado.value = (total / 100).toFixed(2);
+            revisar();
+        });
+        contado.addEventListener('input', revisar);
+        revisar();
+    });
+</script>
+</body>
+</html>

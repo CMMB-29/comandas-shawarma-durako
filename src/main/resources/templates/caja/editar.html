@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Editar ' + ${pedido.etiqueta})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('pedidos')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+<main class="main editor-pedido" th:with="p=${pedido}" th:attr="data-id=${p.id},data-total=${p.total},data-pagado=${pagadoNeto}">
+    <div class="cabecera-pagina"><div>
+        <a class="enlace" th:href="@{/caja/pedido/{id}(id=${p.id})}">← Volver al pedido</a>
+        <h1 class="titulo" th:text="'Editar pedido ' + ${p.etiqueta}">Editar pedido</h1>
+        <p class="ayuda">Guarda un cambio a la vez. Cocina recibe el aviso y conserva las líneas que no cambiaste.</p>
+    </div></div>
+    <div class="panel" th:unless="${p.estado.activo}"><strong>Este pedido está cerrado.</strong><p>No se pueden editar pedidos entregados o anulados.</p></div>
+    <th:block th:if="${p.estado.activo}">
+    <div class="editor-resumen panel"><span>Total actual <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total,1,2)}"></strong></span>
+        <span>Cobrado neto <strong class="num" th:text="'S/ ' + ${#numbers.formatDecimal(pagadoNeto,1,2)}"></strong></span>
+        <a href="#agregar" class="btn btn-sec">Agregar producto</a></div>
+    <section class="panel editor-linea" th:each="d : ${p.detalles}">
+        <div th:replace="~{fragments/layout :: linea(${d})}"></div>
+        <p class="editor-advertencia" th:if="${d.hecho and d.tipo.name() == 'SHAWARMA'}">Cocina ya marcó esta línea como hecha. Cambiar su preparación volverá a dejarla pendiente.</p>
+        <details><summary class="enlace">Corregir o retirar esta línea</summary>
+        <form method="post" th:action="@{/caja/pedido/{id}/editar(id=${p.id})}" data-editar-pedido th:attr="data-subtotal=${d.subtotal},data-unitario=${d.precioUnitario}">
+            <input type="hidden" name="revision" th:value="${p.revision}"><input type="hidden" name="detalleId" th:value="${d.id}">
+            <input type="hidden" name="producto" th:value="${d.producto.id}">
+            <div class="fila-campos"><div class="campo"><label th:for="'cantidad-' + ${d.id}">Cantidad</label>
+                <input class="input num" type="number" name="cantidad" min="1" max="50" required th:id="'cantidad-' + ${d.id}" th:value="${d.cantidad}"></div>
+                <div class="campo"><label th:for="'nota-' + ${d.id}">Nota para cocina</label><input class="input" name="notaLinea" maxlength="150" th:id="'nota-' + ${d.id}" th:value="${d.nota}"></div></div>
+            <th:block th:if="${d.tipo.name() == 'SHAWARMA'}">
+                <fieldset><legend>Quitar ingredientes</legend><div class="chips"><label class="chip" th:each="i : ${d.producto.ingredientes}">
+                    <input type="checkbox" name="sinIngrediente" th:value="${i}" th:checked="${d.sinLista.![toLowerCase()].contains(i.toLowerCase())}"><span th:text="${i}"></span></label></div></fieldset>
+                <fieldset><legend>Adicionales y salsas</legend><div class="chips">
+                    <label class="chip" th:each="e : ${d.extras}"><input type="checkbox" name="extra" checked th:value="${e.producto.id}" th:attr="data-tipo=${e.tipo.name()},data-precio=${e.precio}"><span th:text="${e.nombre}"></span><small th:text="'+ S/ ' + ${e.precio}"></small></label>
+                    <th:block ><label class="chip" th:each="x : ${extrasCarta}" th:unless="${d.extras.![producto.id].contains(x.id)}">
+                        <input type="checkbox" name="extra" th:value="${x.id}" th:disabled="${!x.disponible}" th:attr="data-tipo=${x.tipo.name()},data-precio=${x.precio}"><span th:text="${x.nombre}"></span><small th:text="'+ S/ ' + ${x.precio}"></small></label></th:block>
+                </div></fieldset>
+            </th:block>
+            <div class="campo"><label>Motivo del cambio <span class="ayuda-chica">(lo ve la cocina y queda en el historial)</span></label>
+                <input class="input" name="motivo" minlength="3" maxlength="200" required autocomplete="off" placeholder="Ej.: el cliente pidió otro"></div>
+            <p class="editor-impacto" role="status" aria-live="polite" data-impacto></p>
+            <div class="en-linea"><button class="btn" type="submit" name="accion" value="CAMBIAR">Guardar corrección</button>
+                <button class="btn btn-peligro" type="submit" name="accion" value="QUITAR" th:disabled="${p.detalles.size() == 1}">Retirar línea</button></div>
+            <p class="ayuda-chica" th:if="${p.detalles.size() == 1}">Para retirar el pedido completo, vuelve al detalle y usa Anular pedido.</p>
+        </form></details>
+    </section>
+    <section class="panel editor-linea" id="agregar"><h2>Agregar producto</h2>
+        <form method="post" th:action="@{/caja/pedido/{id}/editar(id=${p.id})}" data-editar-pedido data-nueva-linea data-subtotal="0">
+            <input type="hidden" name="revision" th:value="${p.revision}">
+            <div class="fila-campos"><div class="campo"><label for="nuevo-producto">Producto</label>
+                <select class="input" id="nuevo-producto" name="producto" required><option value="">Elige un producto…</option>
+                <option th:each="x : ${productos}" th:value="${x.id}" th:disabled="${!x.disponible}" th:attr="data-precio=${x.precio},data-tipo=${x.tipo.name()}" th:text="${x.nombre} + ' · S/ ' + ${x.precio} + (${x.disponible} ? '' : ' · Agotado') + (${x.stockControlado} ? ' · Quedan ' + ${x.stock} : '')"></option></select></div>
+                <div class="campo"><label for="nueva-cantidad">Cantidad</label><input id="nueva-cantidad" class="input num" type="number" name="cantidad" min="1" max="50" value="1" required></div></div>
+            <fieldset data-personalizable hidden><legend>Quitar ingredientes</legend><div class="chips" data-ingredientes></div></fieldset>
+            <fieldset data-personalizable hidden><legend>Adicionales y salsas</legend><div class="chips">
+                <th:block ><label class="chip" th:each="x : ${extrasCarta}"><input type="checkbox" name="extra" th:value="${x.id}" th:disabled="${!x.disponible}" th:attr="data-tipo=${x.tipo.name()},data-precio=${x.precio},data-agotado=${!x.disponible}"><span th:text="${x.nombre}"></span><small th:text="'+ S/ ' + ${x.precio}"></small></label></th:block>
+            </div></fieldset>
+            <div class="campo"><label for="nueva-nota">Nota para cocina</label><input class="input" id="nueva-nota" name="notaLinea" maxlength="150"></div>
+            <div class="campo"><label>Motivo del cambio <span class="ayuda-chica">(lo ve la cocina y queda en el historial)</span></label>
+                <input class="input" name="motivo" minlength="3" maxlength="200" required autocomplete="off" placeholder="Ej.: el cliente pidió otro"></div>
+            <p class="editor-impacto" role="status" aria-live="polite" data-impacto></p>
+            <button class="btn" type="submit" name="accion" value="AGREGAR">Agregar y avisar a cocina</button>
+        </form>
+        <template th:each="x : ${productos}" th:attr="data-ingredientes-producto=${x.id}"><label class="chip" th:each="i : ${x.ingredientes}"><input type="checkbox" name="sinIngrediente" th:value="${i}"><span th:text="${i}"></span></label></template>
+    </section>
+    </th:block>
+</main>
+<th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+<script th:src="@{/js/editar-pedido.js}"></script>
+</body></html>

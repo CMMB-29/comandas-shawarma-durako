@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Pedidos de hoy')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('pedidos')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Pedidos de hoy</h1>
+            <p class="ayuda">Cobra, entrega o anula. Esta pantalla se actualiza sola.</p>
+        </div>
+        <div class="en-linea">
+            <span id="en-vivo" class="en-vivo">Conectando…</span>
+            <a class="btn btn-peq" th:href="@{/caja}">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#circle-plus"/></svg>Nuevo pedido</a>
+        </div>
+    </div>
+
+    <div class="barra-filtros">
+        <div class="buscador">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+            <input id="buscar-pedido" type="search" class="input"
+                   placeholder="Buscar por número, cliente o teléfono…"
+                   autocomplete="off" aria-label="Buscar pedido" data-buscar-global>
+            <kbd>/</kbd>
+        </div>
+        <div class="chips-filtro" role="group" aria-label="Filtrar pedidos">
+            <button type="button" class="chip-filtro activo" data-filtro-pedido="todos">
+                Todos <span class="cuenta-chica" data-cuenta-filtro="todos">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-pedido="cocina">
+                En cocina <span class="cuenta-chica" data-cuenta-filtro="cocina">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-pedido="listos">
+                Listos <span class="cuenta-chica" data-cuenta-filtro="listos">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-pedido="sin-cobrar">
+                Sin cobrar <span class="cuenta-chica" data-cuenta-filtro="sin-cobrar">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-pedido="entregados">
+                Entregados <span class="cuenta-chica" data-cuenta-filtro="entregados">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-pedido="anulados">
+                Anulados <span class="cuenta-chica" data-cuenta-filtro="anulados">0</span></button>
+        </div>
+    </div>
+
+    <div id="zona-pedidos">
+        <div th:fragment="lista" th:attr="data-listos=${listos.size()}">
+
+            <section class="grupo-pedidos grupo-anteriores" data-grupo="anteriores" th:unless="${anteriores.isEmpty()}" aria-labelledby="g-anteriores">
+                <h2 class="grupo-titulo subtitulo" id="g-anteriores">De días anteriores, sin cerrar
+                    <span class="cuenta num" th:text="${anteriores.size()}">1</span></h2>
+                <p class="ayuda grupo-ayuda" th:text="'Falta cobrar S/ ' + ${#numbers.formatDecimal(porCobrarAnteriores, 1, 'COMMA', 2, 'POINT')} + '. Cóbralos y entrégalos, o anúlalos si ya no corresponden.'"></p>
+                <div class="lista-pedidos">
+                    <th:block th:each="p : ${anteriores}">
+                        <article th:replace="~{caja/fragmentos :: tarjeta(${p}, ${saldos[p.id]})}"></article>
+                    </th:block>
+                </div>
+            </section>
+
+            <section class="grupo-pedidos grupo-listos" data-grupo="listos" th:unless="${listos.isEmpty()}" aria-labelledby="g-listos">
+                <h2 class="grupo-titulo subtitulo" id="g-listos">Listos para entregar
+                    <span class="cuenta num" th:text="${listos.size()}">2</span></h2>
+                <div class="lista-pedidos">
+                    <th:block th:each="p : ${listos}">
+                        <article th:replace="~{caja/fragmentos :: tarjeta(${p}, ${saldos[p.id]})}"></article>
+                    </th:block>
+                </div>
+            </section>
+
+            <section class="grupo-pedidos" data-grupo="cocina" th:unless="${enCocina.isEmpty()}" aria-labelledby="g-cocina">
+                <h2 class="grupo-titulo subtitulo" id="g-cocina">En la cocina
+                    <span class="cuenta num" th:text="${enCocina.size()}">3</span></h2>
+                <div class="lista-pedidos">
+                    <th:block th:each="p : ${enCocina}">
+                        <article th:replace="~{caja/fragmentos :: tarjeta(${p}, ${saldos[p.id]})}"></article>
+                    </th:block>
+                </div>
+            </section>
+
+            <div class="panel vacio" data-sin-pendientes th:if="${listos.isEmpty() and enCocina.isEmpty()}">
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#receipt"/></svg>
+                <strong>No hay pedidos pendientes</strong>
+                <span>Los nuevos aparecen aquí apenas se envían a la cocina.</span>
+                <a class="btn" th:href="@{/caja}">Tomar un pedido</a>
+            </div>
+
+            <section class="grupo-pedidos" data-grupo="cerrados" th:unless="${cerrados.isEmpty()}" aria-labelledby="g-cerrados">
+                <details class="panel historial-pedidos" data-historial>
+                    <summary class="panel-titulo">
+                        <h2 id="g-cerrados">Historial del día</h2>
+                        <span class="ayuda" th:text="'Vendido hoy: S/ ' + ${#numbers.formatDecimal(vendidoHoy, 1, 'COMMA', 2, 'POINT')}">Vendido hoy: S/ 0.00</span>
+                    </summary>
+                    <div class="tabla-envoltura">
+                        <table class="tabla tabla-cerrados">
+                            <thead><tr><th>N°</th><th>Hora</th><th>Tipo</th><th>Pedido</th><th class="der">Total</th><th>Estado</th><th></th></tr></thead>
+                            <tbody>
+                            <tr th:each="p : ${cerrados}" th:classappend="${p.estado.name() == 'ANULADO'} ? 'anulado'"
+                                th:attr="data-estado=${p.estado.name()},data-buscar=${p.etiqueta + ' ' + (p.cliente ?: '') + ' ' + (p.telefono ?: '') + ' ' + p.resumen}">
+                                <td><strong th:text="${p.etiqueta}">#3</strong></td>
+                                <td class="num" th:text="${#temporals.format(p.creadoEn, 'HH:mm')}">12:30</td>
+                                <td th:text="${p.tipo.etiqueta}">Delivery</td>
+                                <td th:text="${p.resumen}">2 Clásico</td>
+                                <td class="der num" th:text="'S/ ' + ${#numbers.formatDecimal(p.total, 1, 'COMMA', 2, 'POINT')}">S/ 30.00</td>
+                                <td><span th:replace="~{fragments/layout :: estadoTag(${p})}"></span></td>
+                                <td><a class="btn btn-sec btn-peq" th:href="@{/caja/pedido/{id}(id=${p.id})}">Ver</a></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <div class="panel vacio" data-sin-resultados-pedido hidden>
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+                <strong>Ningún pedido coincide</strong>
+                <span>Prueba con otro número, nombre o quita el filtro.</span>
+            </div>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+<script th:inline="javascript">
+    const urlLista = /*[[@{/caja/pedidos/lista}]]*/ '/caja/pedidos/lista';
+    const buscadorPedidos = document.getElementById('buscar-pedido');
+    const botonesFiltro = [...document.querySelectorAll('[data-filtro-pedido]')];
+    let filtroPedidos = 'todos';
+
+    function normalizar(texto) {
+        return String(texto || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim();
+    }
+
+    function contarListos() {
+        const zona = document.querySelector('#zona-pedidos [data-listos]');
+        const n = zona ? Number(zona.dataset.listos) : 0;
+        document.querySelectorAll('[data-cuenta-listos]').forEach(b => { b.hidden = n === 0; b.textContent = n; });
+    }
+
+    function actualizarCuentas() {
+        const zona = document.getElementById('zona-pedidos');
+        if (!zona) return;
+        const tarjetas = [...zona.querySelectorAll('.tarjeta-pedido')];
+        const filas = zona.querySelectorAll('.tabla-cerrados tbody tr');
+        const grupoDe = t => {
+            const g = t.closest('[data-grupo]');
+            return g ? g.dataset.grupo : '';
+        };
+        const cuentas = {
+            todos: tarjetas.length + filas.length,
+            cocina: tarjetas.filter(t => grupoDe(t) === 'cocina').length,
+            listos: tarjetas.filter(t => grupoDe(t) === 'listos').length,
+            'sin-cobrar': tarjetas.filter(t => t.dataset.pagado === 'false').length,
+            entregados: [...filas].filter(f => f.dataset.estado === 'ENTREGADO').length,
+            anulados: [...filas].filter(f => f.dataset.estado === 'ANULADO').length
+        };
+        botonesFiltro.forEach(b => {
+            const span = b.querySelector('[data-cuenta-filtro]');
+            if (span) span.textContent = cuentas[b.dataset.filtroPedido] ?? 0;
+        });
+    }
+
+    function actualizarEsperas() {
+        const ahora = Date.now();
+        document.querySelectorAll('#zona-pedidos .tarjeta-pedido[data-creado]').forEach(t => {
+            const chip = t.querySelector('[data-espera]');
+            if (!chip) return;
+            const grupo = t.closest('[data-grupo]') ? t.closest('[data-grupo]').dataset.grupo : '';
+            const creado = new Date(t.dataset.creado).getTime();
+            if (grupo !== 'cocina' || !creado) { chip.hidden = true; return; }
+            const minutos = Math.max(0, Math.floor((ahora - creado) / 60000));
+            if (minutos < 5) { chip.hidden = true; return; }
+            chip.hidden = false;
+            chip.classList.toggle('demora', minutos >= 15);
+            const texto = chip.querySelector('[data-espera-texto]');
+            if (texto) texto.textContent = minutos < 60
+                ? 'Esperando ' + minutos + ' min'
+                : 'Esperando ' + Math.floor(minutos / 60) + ' h ' + (minutos % 60) + ' min';
+        });
+    }
+
+    function aplicarFiltros() {
+        const zona = document.getElementById('zona-pedidos');
+        if (!zona) return;
+        const consulta = normalizar(buscadorPedidos ? buscadorPedidos.value : '');
+        const tarjetas = [...zona.querySelectorAll('.tarjeta-pedido')];
+        const filas = [...zona.querySelectorAll('.tabla-cerrados tbody tr')];
+        let visibles = 0, filasVisibles = 0;
+
+        tarjetas.forEach(t => {
+            const grupo = t.closest('[data-grupo]') ? t.closest('[data-grupo]').dataset.grupo : '';
+            const coincideTexto = !consulta || normalizar(t.dataset.buscar).includes(consulta);
+            let coincideFiltro = true;
+            if (filtroPedidos === 'cocina') coincideFiltro = grupo === 'cocina';
+            else if (filtroPedidos === 'listos') coincideFiltro = grupo === 'listos';
+            else if (filtroPedidos === 'sin-cobrar') coincideFiltro = t.dataset.pagado === 'false';
+            else if (filtroPedidos === 'entregados' || filtroPedidos === 'anulados') coincideFiltro = false;
+            const visible = coincideFiltro && coincideTexto;
+            t.hidden = !visible;
+            if (visible) visibles++;
+        });
+
+        filas.forEach(f => {
+            const permitida = filtroPedidos === 'todos'
+                || (filtroPedidos === 'entregados' && f.dataset.estado === 'ENTREGADO')
+                || (filtroPedidos === 'anulados' && f.dataset.estado === 'ANULADO');
+            const visible = permitida && (!consulta || normalizar(f.dataset.buscar || '').includes(consulta));
+            f.hidden = !visible;
+            if (visible) filasVisibles++;
+        });
+
+        zona.querySelectorAll('[data-grupo]').forEach(g => {
+            g.hidden = g.dataset.grupo === 'cerrados'
+                ? filasVisibles === 0
+                : g.querySelectorAll('.tarjeta-pedido:not([hidden])').length === 0;
+        });
+
+        const vacio = zona.querySelector('[data-sin-resultados-pedido]');
+        if (vacio) vacio.hidden = visibles + filasVisibles > 0;
+
+        const historial = zona.querySelector('[data-historial]');
+        if (historial && (consulta || filtroPedidos === 'entregados' || filtroPedidos === 'anulados')) historial.open = true;
+        const sinPendientes = zona.querySelector('[data-sin-pendientes]');
+        if (sinPendientes) sinPendientes.hidden = !!consulta || filtroPedidos !== 'todos';
+        if (vacio && sinPendientes && !sinPendientes.hidden) vacio.hidden = true;
+        botonesFiltro.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filtroPedido === filtroPedidos)));
+        actualizarCuentas();
+        actualizarEsperas();
+    }
+
+    botonesFiltro.forEach(b => b.addEventListener('click', () => {
+        filtroPedidos = b.dataset.filtroPedido;
+        botonesFiltro.forEach(x => x.classList.toggle('activo', x === b));
+        aplicarFiltros();
+    }));
+    if (buscadorPedidos) buscadorPedidos.addEventListener('input', aplicarFiltros);
+
+    // Después de cada refresco en vivo se vuelven a aplicar el filtro y los tiempos
+    window.mejorar = () => { aplicarFiltros(); contarListos(); };
+
+    function actualizar() { return refrescar('#zona-pedidos', urlLista).then(() => { contarListos(); aplicarFiltros(); }); }
+
+    escucharCambios(['/topic/pedidos'], (canal, mensaje) => {
+        actualizar();
+        const partes = String(mensaje).split(':');
+        if (partes[0] === 'LISTO') {
+            aviso('¡Pedido #' + partes[2] + ' listo para entregar!');
+            sonarListo();
+        }
+    });
+    refrescarCada(60, '#zona-pedidos', urlLista);
+    document.addEventListener('actualizar', actualizar);
+    setInterval(actualizarEsperas, 30000);
+    contarListos();
+    aplicarFiltros();
+</script>
+</body>
+</html>

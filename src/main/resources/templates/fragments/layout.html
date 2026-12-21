@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Piezas reutilizables para todas las pantallas.
+    <head th:replace="~{fragments/layout :: head('Título')}"></head>
+    <header th:replace="~{fragments/layout :: appHeader('caja')}"></header>
+    <div th:replace="~{fragments/layout :: mensajes}"></div>
+    <div th:replace="~{fragments/layout :: linea(${d})}"></div>
+    <span th:replace="~{fragments/layout :: tipoTag(${p})}"></span>
+    <span th:replace="~{fragments/layout :: estadoTag(${p})}"></span>
+    <th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+  Íconos: <svg class="ic"><use href="/img/iconos.svg#nombre"/></svg>
+-->
+
+<head th:fragment="head(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <!-- Tema claro u oscuro de este equipo: se aplica antes de pintar para que no parpadee -->
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('durako-tema') || 'claro';
+                if (t === 'oscuro' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.setAttribute('data-tema', 'oscuro');
+                }
+            } catch (e) { /* sin almacenamiento: tema claro */ }
+        })();
+    </script>
+    <!-- Token de seguridad para las acciones que se hacen sin recargar -->
+    <meta name="usuario" th:content="${usuarioActual}">
+    <meta name="_csrf" th:content="${_csrf?.token}">
+    <title th:text="${titulo} + ' - Shawarma Durako'">Shawarma Durako</title>
+    <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+    <link rel="manifest" th:href="@{/manifest.json}">
+    <link rel="apple-touch-icon" th:href="@{/img/app/apple-touch-icon.png}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Durako">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script th:src="@{/js/app.js}" defer></script>
+</head>
+
+<body>
+
+<!-- Encabezado negro con el logo. Los enlaces dependen del rol. 'activo' marca la pantalla actual -->
+<header th:fragment="appHeader(activo)" class="topbar">
+    <a class="marca" th:href="@{/}" aria-label="Inicio">
+        <img class="marca-logo" th:src="@{/img/logo.png}" alt="Shawarma Durako" width="68" height="52">
+        <span class="marca-texto" aria-hidden="true">Durako</span>
+    </a>
+
+    <nav class="nav" aria-label="Secciones" th:unless="${rolActual == 'COCINA'}">
+        <a th:if="${rolActual == 'ADMIN'}" th:href="@{/admin/dashboard}"
+           th:classappend="${activo == 'inicio'} ? 'activo'"
+           th:attr="aria-current=${activo == 'inicio'} ? 'page' : null">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#layout-dashboard"/></svg>Inicio</a>
+        <a th:href="${rolActual == 'MOZO'} ? @{/mozo} : @{/caja}" th:classappend="${activo == 'caja'} ? 'activo'"
+           th:attr="aria-current=${activo == 'caja'} ? 'page' : null">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#circle-plus"/></svg>Nuevo pedido</a>
+        <a th:href="${rolActual == 'MOZO'} ? @{/mozo/pedidos} : @{/caja/pedidos}" th:classappend="${activo == 'pedidos'} ? 'activo'"
+           th:attr="aria-current=${activo == 'pedidos'} ? 'page' : null">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#receipt"/></svg><span th:text="${rolActual == 'MOZO'} ? 'Mis pedidos' : 'Pedidos'">Pedidos</span>
+            <span class="nav-cuenta" data-cuenta-listos hidden>0</span></a>
+        <a th:if="${rolActual == 'ADMIN'}" th:href="@{/cocina}" th:classappend="${activo == 'cocina'} ? 'activo'"
+           th:attr="aria-current=${activo == 'cocina'} ? 'page' : null">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#chef-hat"/></svg>Cocina</a>
+        <a th:if="${rolActual != 'MOZO'}" th:href="@{/caja/cierre}" th:classappend="${activo == 'cierre'} ? 'activo'"
+           th:attr="aria-current=${activo == 'cierre'} ? 'page' : null">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#wallet"/></svg>Cierre</a>
+
+        <th:block th:if="${rolActual == 'ADMIN'}">
+            <span class="nav-sep" aria-hidden="true"></span>
+            <details class="nav-mas">
+                <summary class="nav-mas-boton"
+                         th:classappend="${activo == 'carta' or activo == 'ventas' or activo == 'usuarios' or activo == 'ajustes'} ? 'activo'">
+                    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#list-plus"/></svg>
+                    <span>Más</span>
+                </summary>
+                <div class="nav-mas-panel">
+                    <p class="nav-mas-titulo">Administración</p>
+                    <a th:href="@{/admin/carta}" th:classappend="${activo == 'carta'} ? 'activo'"
+                       th:attr="aria-current=${activo == 'carta'} ? 'page' : null">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clipboard-list"/></svg>
+                        <span>Carta</span><small>Productos y precios</small></a>
+                    <a th:href="@{/admin/ventas}" th:classappend="${activo == 'ventas'} ? 'activo'"
+                       th:attr="aria-current=${activo == 'ventas'} ? 'page' : null">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#chart-column"/></svg>
+                        <span>Ventas</span><small>Reportes del día</small></a>
+                    <a th:href="@{/admin/usuarios}" th:classappend="${activo == 'usuarios'} ? 'activo'"
+                       th:attr="aria-current=${activo == 'usuarios'} ? 'page' : null">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#users"/></svg>
+                        <span>Usuarios</span><small>Accesos y roles</small></a>
+                    <a th:href="@{/admin/ajustes}" th:classappend="${activo == 'ajustes'} ? 'activo'"
+                       th:attr="aria-current=${activo == 'ajustes'} ? 'page' : null">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#sliders"/></svg>
+                        <span>Ajustes</span><small>Negocio y respaldos</small></a>
+                </div>
+            </details>
+        </th:block>
+    </nav>
+
+    <div class="topbar-der">
+        <span class="rol-chip" th:if="${rolActual != null}"
+              th:text="${rolActual == 'ADMIN'} ? 'Administración' : (${rolActual == 'CAJA'} ? 'Caja' : (${rolActual == 'MOZO'} ? 'Mozo' : 'Cocina'))">Caja</span>
+        <span class="reloj num" data-reloj aria-label="Hora actual">--:--</span>
+        <button type="button" class="btn-salir btn-tema" data-cambiar-tema aria-label="Cambiar entre tema claro y nocturno"
+                title="Tema claro o nocturno (solo en este equipo)">
+            <svg class="ic ic-sm ic-tema-oscuro" aria-hidden="true"><use href="/img/iconos.svg#moon"/></svg>
+            <svg class="ic ic-sm ic-tema-claro" aria-hidden="true"><use href="/img/iconos.svg#sun"/></svg>
+        </button>
+        <div class="usuario-chip">
+            <a class="avatar" th:href="@{/cuenta}" title="Mi cuenta" aria-label="Mi cuenta"
+                  th:text="${#strings.isEmpty(usuarioActual)} ? '?' : ${#strings.toUpperCase(#strings.substring(usuarioActual, 0, 1))}">A</a>
+            <a class="usuario-nombre" th:href="@{/cuenta}" th:text="${usuarioActual}" title="Mi cuenta: cambiar contraseña">admin</a>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn-salir" aria-label="Cerrar sesión" title="Cerrar sesión">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#log-out"/></svg>
+                </button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<!-- Mensajes de éxito o error después de una acción (se cierran solos) -->
+<div th:fragment="mensajes" class="toasts" role="status" aria-live="polite">
+    <div class="toast" th:if="${ok}">
+        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#circle-check"/></svg>
+        <span class="toast-texto" th:text="${ok}">Guardado.</span>
+        <button type="button" class="toast-cerrar" aria-label="Cerrar">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#x"/></svg></button>
+    </div>
+    <div class="toast toast-error" th:if="${error}">
+        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#triangle-alert"/></svg>
+        <span class="toast-texto" th:text="${error}">No se pudo guardar.</span>
+        <button type="button" class="toast-cerrar" aria-label="Cerrar">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#x"/></svg></button>
+    </div>
+</div>
+
+<!-- Una línea del pedido: cantidad, nombre, lo que se quita, salsas, adicionales y nota.
+     La usan la lista de pedidos, el detalle (la cocina tiene su versión grande). -->
+<div th:fragment="linea(d)" class="linea">
+    <span class="linea-cant num" th:text="${d.cantidad}">1</span>
+    <div class="linea-cuerpo">
+        <p class="linea-nombre">
+            <svg class="ic ic-sm" aria-hidden="true" th:if="${d.tipo.name() == 'BEBIDA'}"><use href="/img/iconos.svg#cup-soda"/></svg>
+            <strong th:text="${d.nombre}">Clásico</strong></p>
+        <p class="linea-sin" th:if="${d.sin != null}">Sin <th:block th:text="${d.sin}">lechuga</th:block></p>
+        <p class="linea-salsas" th:unless="${d.salsas.isEmpty()}">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#droplet"/></svg>
+            <th:block th:text="${#strings.listJoin(d.salsas, ', ')}">Mayonesa, Crema de ajo</th:block></p>
+        <p class="linea-adicionales" th:unless="${d.adicionales.isEmpty()}">
+            <span th:each="a : ${d.adicionales}" class="adicional">+ <th:block th:text="${a.nombre}">Queso</th:block></span></p>
+        <p class="linea-nota" th:if="${d.conNota}">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#sticky-note"/></svg>
+            <th:block th:text="${d.nota}">Bien doradito</th:block></p>
+    </div>
+    <span class="linea-precio num" th:text="'S/ ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 2, 'POINT')}">S/ 15.00</span>
+</div>
+
+<!-- Descuento, delivery en camino y pedidos de días anteriores: etiquetas chicas junto al estado -->
+<th:block th:fragment="marcas(p)">
+    <span class="tag tag-descuento" th:if="${p.conDescuento}" th:text="${p.cortesia} ? 'Cortesía' : ('− S/ ' + ${#numbers.formatDecimal(p.descuento, 1, 'COMMA', 2, 'POINT')})">− S/ 3.00</span>
+    <span class="tag tag-camino" th:if="${p.enCamino}">
+        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#bike"/></svg>
+        <th:block th:text="'En camino · ' + ${p.repartidor}">En camino · Luis</th:block></span>
+    <span class="tag tag-anterior" th:if="${p.deDiaAnterior and p.estado.activo}" th:text="'Del ' + ${#temporals.format(p.fecha, 'dd/MM')}">Del 19/11</span>
+</th:block>
+
+<!-- Mini tendencia de 7 días: línea de 2 px, relleno suave y punto en el día de hoy -->
+<th:block th:fragment="tendencia(t)">
+    <svg class="tendencia" th:if="${t.conDatos}" viewBox="0 0 120 32" preserveAspectRatio="none" role="img"
+         th:attr="aria-label=${t.descripcion}">
+        <title th:text="${t.descripcion}">Últimos 7 días</title>
+        <polygon class="tendencia-area" th:attr="points=${t.area}"></polygon>
+        <polyline class="tendencia-linea" th:attr="points=${t.puntos}"></polyline>
+        <circle class="tendencia-fin" r="3.5" th:attr="cx=${t.finX},cy=${t.finY}"></circle>
+    </svg>
+    <div class="tendencia-pie" th:if="${t.conDatos}">Últimos 7 días</div>
+</th:block>
+
+<!-- Comer aquí / Para llevar / Delivery -->
+<span th:fragment="tipoTag(p)" class="tag" th:classappend="'tag-' + ${#strings.toLowerCase(p.tipo.name())}">
+    <svg class="ic ic-sm" aria-hidden="true"><use th:href="'/img/iconos.svg#' + ${p.tipo.icono}" href="/img/iconos.svg#bike"/></svg>
+    <th:block th:text="${p.tipo.etiqueta}">Delivery</th:block></span>
+
+<!-- En cola / Preparando / Listo / Entregado / Anulado -->
+<span th:fragment="estadoTag(p)" class="estado" th:classappend="'estado-' + ${#strings.toLowerCase(p.estado.name())}"
+      th:text="${p.estado.etiqueta}">Listo</span>
+
+<!-- Scripts del tiempo real (WebSocket) -->
+<th:block th:fragment="tiempoReal">
+    <!-- STOMP 7.0.0 servido por la misma app (no depende de internet externo) -->
+    <script th:src="@{/js/vendor/stomp.umd.min.js}"></script>
+    <script th:src="@{/js/tiempo-real.js}"></script>
+</th:block>
+
+</body>
+</html>

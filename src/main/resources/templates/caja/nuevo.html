@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nuevo pedido')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('caja')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="pos" id="pos" th:attr="data-costo-delivery=${costoDelivery},data-url-pedido=${rolActual == 'MOZO' ? '/mozo/pedido' : '/caja/pedido'},data-url-stock=${rolActual == 'MOZO' ? '/mozo/carta/stock' : '/caja/carta/stock'},data-usuario=${usuarioActual},data-base=${rolActual == 'MOZO' ? '/mozo' : '/caja'},data-puede-descontar=${rolActual != 'MOZO'}">
+    <!-- ================= La carta ================= -->
+    <section class="pos-carta" aria-label="Carta">
+        <div class="cabecera-pagina">
+            <div>
+                <h1 class="titulo">Nuevo pedido</h1>
+                <p class="ayuda">Elige productos, revisa el pedido y confirma el cobro.</p>
+            </div>
+            <button type="button" class="btn btn-sec btn-peq" data-modo-agotados th:if="${rolActual != 'MOZO'}">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#ban"/></svg>Marcar agotados</button>
+        </div>
+
+        <div class="pos-barra" data-barra-carta>
+            <div class="buscador">
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+                <input id="buscar-producto" class="input" type="search" placeholder="Buscar producto o ingrediente…"
+                       autocomplete="off" aria-label="Buscar en la carta" data-buscar-global>
+                <kbd>/</kbd>
+            </div>
+            <div class="pos-categoria chips-filtro" role="group" aria-label="Filtrar la carta">
+                <button type="button" class="chip-filtro activo" data-filtro-carta="TODO">Todo</button>
+                <button type="button" class="chip-filtro" data-filtro-carta="SHAWARMA">Shawarmas</button>
+                <button type="button" class="chip-filtro" data-filtro-carta="BEBIDA">Bebidas</button>
+            </div>
+        </div>
+
+        <div class="aviso-modo" data-aviso-modo hidden>
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#info"/></svg>
+            <span>Toca lo que se acabó para marcarlo agotado. Tócalo otra vez cuando vuelva a haber.</span>
+            <button type="button" class="btn btn-peq" data-modo-agotados>Listo</button>
+        </div>
+
+        <p class="stock-aviso" data-alerta-stock role="status" aria-live="polite" hidden></p>
+        <section class="pos-seccion" data-seccion-carta="SHAWARMA" aria-labelledby="t-shawarmas">
+            <div class="pos-seccion-cab"><h2 class="subtitulo" id="t-shawarmas">Shawarmas</h2></div>
+            <div class="grid-productos" th:unless="${shawarmas.isEmpty()}">
+                <button th:each="p : ${shawarmas}" type="button" class="producto" data-producto
+                        th:classappend="${!p.disponible} ? 'agotado'"
+                        th:attr="data-id=${p.id},data-tipo=${p.tipo.name()},data-nombre=${p.nombre},data-precio=${p.precio},
+                                 data-lleva=${p.descripcion},data-disponible=${p.disponible},data-stock=${p.stock},data-minimo=${p.stockMinimo}">
+                    <span class="producto-nombre" th:text="${p.nombre}">Clásico</span>
+                    <span class="producto-lleva" th:text="${p.descripcionLegible}" hidden>Tortilla árabe, lechuga, papas al hilo y porción de pollo.</span>
+                    <span class="stock-etiqueta" data-stock-texto th:classappend="${p.stockBajo} ? 'stock-aviso'" th:text="${p.stock == null} ? '' : (${p.stock} + ' disponibles' + (${p.stockBajo} ? ' · Reponer' : ''))"></span>
+                    <span class="producto-pie">
+                        <span class="producto-precio num" th:text="'S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')}">S/ 15.00</span>
+                        <span class="producto-en-pedido num" data-en-pedido hidden>0</span>
+                    </span>
+                    <span class="tag producto-agotado-tag" data-tag-agotado th:hidden="${p.disponible}">Agotado</span>
+                    <span class="producto-agregar" aria-hidden="true" th:if="${p.disponible}">+</span>
+                </button>
+            </div>
+            <div class="vacio panel" th:if="${shawarmas.isEmpty()}">
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clipboard-list"/></svg>
+                <strong>No hay shawarmas en la carta</strong>
+                <span>Agrégalos en Admin, Carta.</span>
+            </div>
+        </section>
+
+        <section class="pos-seccion" data-seccion-carta="BEBIDA" aria-labelledby="t-bebidas" th:unless="${bebidas.isEmpty()}">
+            <div class="pos-seccion-cab"><h2 class="subtitulo" id="t-bebidas">Bebidas</h2></div>
+            <div class="grid-productos bebidas">
+                <button th:each="p : ${bebidas}" type="button" class="producto" data-producto
+                        th:classappend="${!p.disponible} ? 'agotado'"
+                        th:attr="data-id=${p.id},data-tipo=${p.tipo.name()},data-nombre=${p.nombre},data-precio=${p.precio},
+                                 data-lleva=${p.descripcion},data-disponible=${p.disponible},data-stock=${p.stock},data-minimo=${p.stockMinimo}">
+                    <span class="producto-nombre" th:text="${p.nombre}">Maracuyá</span>
+                    <span class="producto-lleva" th:text="${p.descripcionLegible}" hidden></span>
+                    <span class="stock-etiqueta" data-stock-texto th:classappend="${p.stockBajo} ? 'stock-aviso'" th:text="${p.stock == null} ? 'Sin conteo inicial' : (${p.stock} + ' disponibles' + (${p.stockBajo} ? ' · Reponer' : ''))"></span>
+                    <span class="producto-pie">
+                        <span class="producto-precio num" th:text="${p.gratis} ? 'Sin precio' : ('S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')})">S/ 3.00</span>
+                        <span class="producto-en-pedido num" data-en-pedido hidden>0</span>
+                    </span>
+                    <span class="tag producto-agotado-tag" data-tag-agotado th:hidden="${p.disponible}">Agotado</span>
+                    <span class="producto-agregar" aria-hidden="true" th:if="${p.disponible}">+</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Solo en "Marcar agotados": adicionales y salsas -->
+        <section class="pos-seccion" data-seccion-carta="EXTRA" data-solo-agotados hidden aria-labelledby="t-extras">
+            <div class="pos-seccion-cab"><h2 class="subtitulo" id="t-extras">Adicionales y salsas</h2></div>
+            <div class="chips">
+                <button th:each="x : ${adicionales}" type="button" class="chip chip-extra" data-producto data-extra
+                        th:classappend="${!x.disponible} ? 'agotado'"
+                        th:attr="data-id=${x.id},data-tipo=${x.tipo.name()},data-nombre=${x.nombre},data-disponible=${x.disponible},data-stock=${x.stock}"
+                        th:text="${x.nombre}">Queso</button>
+                <button th:each="x : ${salsas}" type="button" class="chip chip-extra" data-producto data-extra
+                        th:classappend="${!x.disponible} ? 'agotado'"
+                        th:attr="data-id=${x.id},data-tipo=${x.tipo.name()},data-nombre=${x.nombre},data-disponible=${x.disponible},data-stock=${x.stock}"
+                        th:text="${x.nombre}">Mayonesa</button>
+            </div>
+        </section>
+
+        <div class="panel vacio pos-sin-resultados" data-sin-resultados-carta hidden>
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+            <strong>No encontramos ese producto</strong>
+            <span>Prueba con otro nombre o limpia la búsqueda.</span>
+        </div>
+    </section>
+
+    <!-- ================= El pedido ================= -->
+    <aside class="pedido-panel" id="pedido-panel" aria-labelledby="t-pedido">
+        <div class="pedido-cab">
+            <h2 id="t-pedido">Pedido</h2>
+            <div class="pedido-cab-acciones">
+                <span class="cuenta-items" data-cuenta-items>Vacío</span>
+                <button type="button" class="btn-vaciar" data-vaciar aria-label="Vaciar el pedido" title="Vaciar el pedido">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#trash-2"/></svg></button>
+                <button type="button" class="hoja-cerrar btn-cerrar-hoja" data-cerrar-pedido aria-label="Volver a la carta">
+                    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#x"/></svg></button>
+            </div>
+        </div>
+
+        <div class="pedido-cuerpo">
+            <div class="segmento" role="radiogroup" aria-label="Cómo se lo lleva">
+                <label th:each="t : ${tipos}">
+                    <input type="radio" name="tipo" th:value="${t.name()}" th:checked="${t.name() == 'AQUI'}">
+                    <span><svg class="ic ic-sm" aria-hidden="true"><use th:href="'/img/iconos.svg#' + ${t.icono}" href="/img/iconos.svg#utensils"/></svg>
+                        <th:block th:text="${t.etiqueta}">Comer aquí</th:block></span>
+                </label>
+            </div>
+
+            <div class="pedido-vacio" data-vacio>
+                <strong>Todavía no hay nada</strong>
+                Toca un shawarma o una bebida para empezar.
+            </div>
+            <div class="pedido-lineas" data-lineas></div>
+
+            <!-- Plegable: solo se abre si hace falta (delivery o si hay datos) -->
+            <details class="datos-cliente" data-datos-cliente>
+                <summary>
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#user"/></svg>
+                    <span>Cliente y nota</span>
+                    <span class="resumen-datos" data-resumen-datos hidden></span>
+                    <span class="chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="datos-cliente-campos">
+                    <div class="campo">
+                        <label for="p-cliente">Cliente o referencia de mesa <span class="ayuda-chica">(para llamarlo)</span></label>
+                        <input id="p-cliente" class="input" maxlength="80" autocomplete="off" data-dato="cliente">
+                    </div>
+                    <div class="campo" data-solo-delivery hidden>
+                        <label for="p-telefono">Teléfono</label>
+                        <input id="p-telefono" class="input" maxlength="20" inputmode="tel" autocomplete="off" data-dato="telefono"
+                               placeholder="Escríbelo primero: si ya pidió, se completa solo">
+                        <p class="cliente-frecuente" data-cliente-frecuente hidden role="status"></p>
+                    </div>
+                    <div class="campo" data-solo-delivery hidden>
+                        <label for="p-direccion">Dirección y referencia</label>
+                        <input id="p-direccion" class="input" maxlength="200" autocomplete="off" data-dato="direccion"
+                               placeholder="Calle, número y una referencia">
+                    </div>
+                    <div class="campo" data-solo-delivery hidden>
+                        <label for="p-delivery">Costo del delivery</label>
+                        <div class="input-soles"><input id="p-delivery" class="input num" inputmode="decimal" autocomplete="off"
+                                                        data-dato="costoDelivery" th:value="${costoDelivery}"></div>
+                        <div class="montos-rapidos">
+                            <button type="button" th:each="m : ${montosDelivery}" th:attr="data-delivery=${m}"
+                                    th:text="${m.signum() == 0} ? 'Gratis' : ('S/ ' + ${m.stripTrailingZeros().toPlainString()})">S/ 3</button>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="p-nota">Nota del pedido <span class="ayuda-chica">(opcional)</span></label>
+                        <input id="p-nota" class="input" maxlength="200" autocomplete="off" data-dato="nota"
+                               placeholder="Ej.: los dos en bolsas separadas">
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <div class="pedido-pie">
+            <div class="totales">
+                <div data-fila-subtotal><span>Subtotal</span><span class="num" data-subtotal>S/ 0.00</span></div>
+                <div data-fila-descuento hidden class="fila-descuento"><span data-descuento-texto>Descuento</span>
+                    <span class="num" data-total-descuento>− S/ 0.00</span></div>
+                <div data-fila-delivery hidden><span>Delivery</span><span class="num" data-total-delivery>S/ 0.00</span></div>
+                <div class="total"><span>Total</span><span class="num" data-total>S/ 0.00</span></div>
+            </div>
+            <button type="button" class="btn btn-fantasma btn-peq btn-descuento" data-abrir-descuento th:if="${rolActual != 'MOZO'}" disabled>
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#percent"/></svg><span data-descuento-boton>Descuento o cortesía</span></button>
+
+            <div class="cobro">
+                <div class="cobro-metodos cinco" role="radiogroup" aria-label="Cómo paga" data-metodos>
+                    <label th:each="m, i : ${metodos}">
+                        <input type="radio" name="metodo" th:value="${m.name()}">
+                        <span><svg class="ic" aria-hidden="true"><use th:href="'/img/iconos.svg#' + ${m.icono}" href="/img/iconos.svg#banknote"/></svg>
+                            <th:block th:text="${m.etiqueta}">Efectivo</th:block></span>
+                    </label>
+                    <label>
+                        <input type="radio" name="metodo" value="DESPUES">
+                        <span><svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clock"/></svg>Después</span>
+                    </label>
+                </div>
+                <p class="ayuda-chica elige-metodo" data-elige-metodo>Elige cómo paga antes de enviar.</p>
+                <div class="campo" data-solo-digital hidden>
+                    <label for="p-referencia">N° de operación <span class="ayuda-chica">(opcional, para cuadrar con el celular)</span></label>
+                    <input id="p-referencia" class="input" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Ej.: 08451236">
+                </div>
+                <div class="campo" data-solo-efectivo>
+                    <label for="p-recibido">Con cuánto paga</label>
+                    <div class="input-soles"><input id="p-recibido" class="input num" aria-describedby="ayuda-recibido" inputmode="decimal" autocomplete="off"
+                                                    placeholder="Exacto"></div>
+                    <p class="ayuda-chica" id="ayuda-recibido">Vacío significa pago exacto.</p>
+                    <div class="cobro-fila">
+                        <div class="montos-rapidos" data-rapidos></div>
+                        <div class="vuelto"><span>Vuelto</span><strong class="num" data-vuelto>S/ 0.00</strong></div>
+                    </div>
+                </div>
+                <p class="ayuda-chica" data-solo-despues hidden>Se cobra al entregar, desde Pedidos.</p>
+            </div>
+
+            <button type="button" class="btn btn-negro btn-bloque btn-grande" data-enviar disabled>Enviar pedido</button>
+            <p class="ayuda-chica atajos"><kbd>/</kbd> buscar · <kbd>Esc</kbd> limpiar búsqueda</p>
+        </div>
+    </aside>
+
+    <button type="button" class="barra-pedido" data-abrir-pedido hidden>
+        <span data-barra-texto>Ver pedido</span>
+        <strong class="num" data-barra-total>S/ 0.00</strong>
+        <span class="barra-ver">Ver</span>
+    </button>
+</main>
+
+<!-- ================= Armar un shawarma ================= -->
+<dialog class="hoja" id="hoja" aria-labelledby="hoja-nombre">
+    <form method="dialog" class="hoja-form">
+        <div class="hoja-cab">
+            <div>
+                <h2 id="hoja-nombre" data-hoja-nombre>Clásico</h2>
+                <p data-hoja-lleva></p>
+            </div>
+            <button class="hoja-cerrar" value="cancelar" aria-label="Cerrar">
+                <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#x"/></svg></button>
+        </div>
+
+        <div class="hoja-cuerpo">
+            <div class="hoja-bloque">
+                <h3>Cantidad</h3>
+                <div class="stepper">
+                    <button type="button" data-paso="-1" aria-label="Uno menos">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#minus"/></svg></button>
+                    <output data-hoja-cantidad aria-live="polite">1</output>
+                    <button type="button" data-paso="1" aria-label="Uno más">
+                        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#plus"/></svg></button>
+                </div>
+            </div>
+
+            <div class="hoja-bloque" data-bloque-sin>
+                <h3>Quitar <small>toca lo que no quiere</small></h3>
+                <div class="chips" data-hoja-sin></div>
+            </div>
+
+            <div class="hoja-bloque" th:unless="${salsas.isEmpty()}">
+                <h3><svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#droplet"/></svg>Cremas y salsas</h3>
+                <div class="chips">
+                    <label th:each="s : ${salsas}" class="chip">
+                        <input type="checkbox" name="salsa" th:value="${s.id}" th:disabled="${!s.disponible}"
+                               th:attr="data-nombre=${s.nombre},data-precio=${s.precio}">
+                        <span th:text="${s.nombre}">Mayonesa</span>
+                        <small data-porciones th:text="${s.stock != null} ? ('Quedan ' + ${s.stock}) : ''"></small>
+                        <span class="chip-precio" th:unless="${s.gratis}"
+                              th:text="'+ S/ ' + ${#numbers.formatDecimal(s.precio, 1, 'COMMA', 2, 'POINT')}">+ S/ 1.00</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="hoja-bloque" th:unless="${adicionales.isEmpty()}">
+                <h3><svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#circle-plus"/></svg>Adicionales</h3>
+                <div class="chips">
+                    <label th:each="a : ${adicionales}" class="chip">
+                        <input type="checkbox" name="adicional" th:value="${a.id}" th:disabled="${!a.disponible}"
+                               th:attr="data-nombre=${a.nombre},data-precio=${a.precio}">
+                        <span th:text="${a.nombre}">Queso</span>
+                        <small data-porciones th:text="${a.stock != null} ? ('Quedan ' + ${a.stock}) : ''"></small>
+                        <span class="chip-precio" th:text="'+ S/ ' + ${#numbers.formatDecimal(a.precio, 1, 'COMMA', 2, 'POINT')}">+ S/ 2.50</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="hoja-bloque campo">
+                <label for="hoja-nota">Nota para la cocina <span class="ayuda-chica">(opcional)</span></label>
+                <input id="hoja-nota" class="input" maxlength="150" autocomplete="off" placeholder="Ej.: bien doradito, cortado en dos">
+            </div>
+        </div>
+
+        <div class="hoja-pie">
+            <div>
+                <span class="ayuda-chica" data-hoja-por>Por 1</span>
+                <div class="saldo-grande num" data-hoja-total>S/ 15.00</div>
+            </div>
+            <button type="button" class="btn btn-grande" data-hoja-agregar>Agregar al pedido</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ================= Pedido enviado: el número para el cliente ================= -->
+<dialog class="dialogo confirmacion" id="confirmacion" aria-labelledby="conf-numero">
+    <form method="dialog">
+        <div class="confirmacion-cab">
+            <span>Pedido</span>
+            <strong id="conf-numero" data-conf-numero>#1</strong>
+        </div>
+        <div class="dialogo-cuerpo">
+            <p data-conf-texto>Enviado a la cocina.</p>
+            <div class="vuelto confirmacion-vuelto" data-conf-vuelto-fila hidden>
+                <span>Vuelto</span><strong class="num" data-conf-vuelto>S/ 0.00</strong></div>
+            <p class="confirmacion-falta" data-conf-falta hidden></p>
+        </div>
+        <div class="dialogo-acciones">
+            <a class="btn btn-sec" data-conf-pedido th:href="${rolActual == 'MOZO'} ? @{/mozo/pedidos} : @{/caja/pedidos}">Ver pedido</a>
+            <button class="btn btn-negro" value="ok" autofocus>Nuevo pedido</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ================= Descuento o cortesía ================= -->
+<dialog class="dialogo" id="dialogo-descuento" aria-labelledby="desc-titulo" th:if="${rolActual != 'MOZO'}">
+    <form method="dialog">
+        <div class="dialogo-cuerpo">
+            <h2 id="desc-titulo">Descuento o cortesía</h2>
+            <p class="ayuda">Rebaja lo pedido (no el delivery). Queda registrado con el motivo y quién lo aplicó.</p>
+            <div class="segmento segmento-dos" role="radiogroup" aria-label="Tipo de descuento">
+                <label><input type="radio" name="descTipo" value="MONTO" checked><span>En soles</span></label>
+                <label><input type="radio" name="descTipo" value="PORCENTAJE"><span>En porcentaje</span></label>
+            </div>
+            <div class="campo"><label for="desc-valor" data-desc-etiqueta>Monto a descontar</label>
+                <div class="input-soles" data-desc-soles><input id="desc-valor" class="input num" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+                <div class="montos-rapidos">
+                    <button type="button" data-desc-rapido="PORCENTAJE:10">10 %</button>
+                    <button type="button" data-desc-rapido="PORCENTAJE:20">20 %</button>
+                    <button type="button" data-desc-rapido="PORCENTAJE:50">50 %</button>
+                    <button type="button" data-desc-rapido="PORCENTAJE:100">Cortesía</button>
+                </div>
+            </div>
+            <div class="campo"><label for="desc-motivo">Motivo</label>
+                <input id="desc-motivo" class="input" maxlength="120" autocomplete="off" placeholder="Ej.: cliente frecuente, reclamo, promoción">
+            </div>
+            <p class="ayuda-chica" data-desc-vista></p>
+        </div>
+        <div class="dialogo-acciones">
+            <button class="btn btn-sec" value="quitar" type="button" data-desc-quitar>Quitar descuento</button>
+            <button class="btn btn-sec" value="no">Cancelar</button>
+            <button class="btn" value="si" type="button" data-desc-aplicar>Aplicar</button>
+        </div>
+    </form>
+</dialog>
+
+<th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+<script th:src="@{/js/pos.js}"></script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Carta')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('carta')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main" th:with="esShawarma=${tab.name() == 'SHAWARMA'}, esBebida=${tab.name() == 'BEBIDA'}, esSalsa=${tab.name() == 'SALSA'}">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Carta</h1>
+            <p class="ayuda">Todo lo que cambies aquí se ve al instante en la caja. Las ventas pasadas no cambian.</p>
+        </div>
+        <form th:action="@{/admin/carta/todo-disponible}" method="post"
+              data-confirmar="Se activan los productos con precio. Los productos sin existencias siguen agotados." data-confirmar-accion="Sí, todo disponible">
+            <input type="hidden" name="tab" th:value="${tab.name()}">
+            <button class="btn btn-sec btn-peq" type="submit">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#rotate-ccw"/></svg>Todo disponible</button>
+        </form>
+    </div>
+
+    <nav class="pestanas" aria-label="Partes de la carta">
+        <a th:each="t : ${tipos}" class="btn btn-sec btn-peq" th:classappend="${t == tab} ? 'activo'"
+           th:href="@{/admin/carta(tab=${t.name()})}" th:attr="aria-current=${t == tab} ? 'page' : null">
+            <th:block th:text="${t.plural}">Shawarmas</th:block>
+            <span class="cuenta" th:text="'(' + ${cuentas[t.name()]} + ')'">(9)</span></a>
+    </nav>
+
+    <section class="panel stock-resumen">
+        <h2>Existencias por producto</h2>
+        <p class="ayuda">Registra las unidades disponibles para nuevos pedidos. Cada adicional o salsa se cuenta por porción.</p>
+        <p class="stock-aviso" th:if="${!lista.?[stockBajo].isEmpty()}" th:text="${lista.?[stockBajo].size()} + ' producto(s) con existencias bajas.'"></p>
+    </section>
+    <!-- Agregar -->
+    <section class="panel" style="margin-bottom:16px">
+        <div class="panel-titulo"><h2 th:text="'Agregar ' + ${#strings.toLowerCase(tab.singular)}">Agregar shawarma</h2></div>
+        <form th:action="@{/admin/carta}" method="post">
+            <input type="hidden" name="tipo" th:value="${tab.name()}">
+            <div class="fila-edicion">
+                <div class="campo"><label for="n-nombre">Nombre</label>
+                    <input id="n-nombre" name="nombre" class="input" maxlength="60" required th:value="${nuevoNombre}"
+                           th:placeholder="${esShawarma} ? 'Ej.: Parrillero' : (${esBebida} ? 'Ej.: Chicha morada' : (${esSalsa} ? 'Ej.: Ají de la casa' : 'Ej.: Papas fritas'))"></div>
+                <div class="campo"><label for="n-precio" th:text="${esSalsa} ? 'Precio (0 = gratis)' : 'Precio'">Precio</label>
+                    <div class="input-soles"><input id="n-precio" name="precio" class="input num" inputmode="decimal"
+                                                    th:required="${!esSalsa}" th:value="${nuevoPrecio != null} ? ${nuevoPrecio} : (${esSalsa} ? '0.00' : '')" placeholder="0.00"></div></div>
+            </div>
+            <div class="campo"><label for="n-unidades">Unidades disponibles (opcional)</label>
+                <input id="n-unidades" name="unidades" class="input num" type="number" min="0" max="1000000" th:value="${nuevasUnidades}"></div>
+            <div class="campo" th:if="${esShawarma or esBebida}" style="margin-top:12px">
+                <label for="n-desc" th:text="${esShawarma} ? 'Lo que lleva' : 'Detalle (opcional)'">Lo que lleva</label>
+                <textarea id="n-desc" name="descripcion" class="textarea" maxlength="255"
+                          th:placeholder="${esShawarma} ? 'Tortilla árabe, lechuga, papas al hilo, porción de pollo' : 'Ej.: vaso de 500 ml'"
+                          th:text="${nuevaDescripcion}"></textarea>
+                <span class="ayuda-chica" th:if="${esShawarma}">Sepáralo por comas. La caja lo usa para marcar "sin lechuga", "sin papas", etc.</span>
+            </div>
+            <div class="acciones-form" style="margin-top:14px">
+                <button class="btn" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#plus"/></svg>Agregar</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Lista -->
+    <div class="barra-filtros">
+        <div class="buscador">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+            <input id="buscar-carta" type="search" class="input" placeholder="Buscar en la carta…"
+                   autocomplete="off" aria-label="Buscar producto en la carta" data-buscar-global>
+            <kbd>/</kbd>
+        </div>
+        <span class="ayuda-chica" data-cuenta-carta></span>
+    </div>
+
+    <div class="lista-carta">
+        <div class="panel vacio" th:if="${lista.isEmpty()}">
+            <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#clipboard-list"/></svg>
+            <strong th:text="'Todavía no hay ' + ${#strings.toLowerCase(tab.plural)}">Todavía no hay bebidas</strong>
+            <span>Agrégalas con el formulario de arriba.</span>
+        </div>
+
+        <article th:each="p, i : ${lista}" class="item-carta" th:id="'p' + ${p.id}"
+                 th:classappend="${(!p.disponible ? 'agotado ' : '') + (resaltar == p.id ? 'resaltado' : '')}"
+                 th:attr="data-buscar=${p.nombre + ' ' + (p.descripcion ?: '')}">
+            <div>
+                <div class="en-linea">
+                    <span class="item-nombre" th:text="${p.nombre}">Clásico</span>
+                    <span class="estado estado-anulado" th:unless="${p.disponible}" style="text-decoration:none">Agotado</span>
+                </div>
+                <p class="item-lleva" th:if="${p.descripcion != null}" th:text="${p.descripcionLegible}">Tortilla árabe…</p>
+            </div>
+            <div class="item-acciones">
+                <span class="item-precio num" th:text="${esSalsa and p.gratis} ? 'Gratis' : ('S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')})">S/ 15.00</span>
+                <form th:action="@{/admin/carta/{id}/disponible(id=${p.id})}" method="post">
+                    <button class="btn btn-peq" th:classappend="${p.disponible} ? 'btn-sec' : 'btn-verde'" type="submit"
+                            th:disabled="${p.stockControlado and p.stock == 0}" th:text="${p.stockControlado and p.stock == 0} ? 'Sin existencias' : (${p.disponible} ? 'Marcar agotado' : 'Hay de nuevo')">Marcar agotado</button>
+                </form>
+                <button type="button" class="btn btn-sec btn-peq" data-editar-item th:attr="aria-controls='e' + ${p.id}">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#pencil"/></svg>Editar</button>
+                <form th:action="@{/admin/carta/{id}/mover(id=${p.id})}" method="post" th:unless="${i.first}">
+                    <input type="hidden" name="direccion" value="-1">
+                    <button class="btn btn-sec btn-peq btn-icono" type="submit" aria-label="Subir en la carta">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#arrow-up"/></svg></button>
+                </form>
+                <form th:action="@{/admin/carta/{id}/mover(id=${p.id})}" method="post" th:unless="${i.last}">
+                    <input type="hidden" name="direccion" value="1">
+                    <button class="btn btn-sec btn-peq btn-icono" type="submit" aria-label="Bajar en la carta">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#arrow-down"/></svg></button>
+                </form>
+            </div>
+
+            <details class="stock-panel">
+                <summary><strong th:text="${p.stock == null} ? 'Indicar unidades disponibles' : ('Existencias: ' + ${p.stock} + ' unidades')"></strong>
+                    <span class="stock-aviso" th:if="${p.stockBajo}" th:text="${p.stock == 0} ? 'Sin unidades' : 'Quedan pocas'"></span></summary>
+                <form th:action="@{/admin/carta/{id}/stock(id=${p.id})}" method="post" data-gestionar-stock>
+                    <input type="hidden" name="revision" th:value="${p.stockRevision}">
+                    <input type="hidden" name="accion" value="AJUSTAR">
+                    <div class="fila-campos">
+                        <div class="campo"><label th:for="'stock-cantidad-' + ${p.id}">Unidades disponibles</label><input class="input num" type="number" th:value="${p.stock}" name="cantidad" min="0" max="1000000" required th:id="'stock-cantidad-' + ${p.id}"></div>
+                        <div class="campo"><label th:for="'stock-minimo-' + ${p.id}">Avisar al quedar</label><input class="input num" type="number" name="minimo" min="0" max="1000000" required th:value="${p.stockMinimo}" th:id="'stock-minimo-' + ${p.id}"></div></div>
+                    <input type="hidden" name="motivo" value="Actualización de unidades disponibles">
+                    <button class="btn btn-sec" type="submit">Guardar cantidad</button>
+                </form>
+            </details>
+            <div class="item-editar" th:id="'e' + ${p.id}">
+                <form th:action="@{/admin/carta/{id}(id=${p.id})}" method="post">
+                    <div class="fila-edicion">
+                        <div class="campo"><label th:for="'en' + ${p.id}">Nombre</label>
+                            <input th:id="'en' + ${p.id}" name="nombre" class="input" maxlength="60" required th:value="${p.nombre}"></div>
+                        <div class="campo"><label th:for="'ep' + ${p.id}" th:text="${esSalsa} ? 'Precio (0 = gratis)' : 'Precio'">Precio</label>
+                            <div class="input-soles"><input th:id="'ep' + ${p.id}" name="precio" class="input num" inputmode="decimal"
+                                                            th:value="${p.precio}"></div></div>
+                    </div>
+                    <div class="campo" th:if="${esShawarma or esBebida}">
+                        <label th:for="'ed' + ${p.id}" th:text="${esShawarma} ? 'Lo que lleva (separado por comas)' : 'Detalle (opcional)'">Lo que lleva</label>
+                        <textarea th:id="'ed' + ${p.id}" name="descripcion" class="textarea" maxlength="255" th:text="${p.descripcion}"></textarea>
+                    </div>
+                    <div class="acciones-form">
+                        <button type="button" class="btn btn-sec btn-peq" data-editar-item>Cancelar</button>
+                        <button class="btn btn-peq" type="submit"><svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#save"/></svg>Guardar</button>
+                    </div>
+                </form>
+                <form th:action="@{/admin/carta/{id}/quitar(id=${p.id})}" method="post" style="margin-top:12px" data-peligro
+                      th:attr="data-confirmar='Se quita ' + ${p.nombre} + ' de la carta. Las ventas pasadas lo siguen mostrando.'"
+                      data-confirmar-accion="Quitar de la carta">
+                    <button class="btn btn-peligro btn-peq" type="submit">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#trash-2"/></svg>Quitar de la carta</button>
+                </form>
+            </div>
+        </article>
+    </div>
+
+    <details class="panel stock-historial"><summary>Últimos 50 movimientos de existencias</summary>
+        <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Fecha</th><th>Producto</th><th>Unidades</th><th>Saldo</th><th>Motivo</th><th>Usuario</th><th>Pedido</th></tr></thead>
+        <tbody><tr th:each="m : ${movimientosStock}"><td th:text="${m.creado_en}"></td><td th:text="${m.nombre}"></td><td class="num" th:text="${m.variacion}"></td><td class="num" th:text="${m.saldo}"></td><td th:text="${m.motivo}"></td><td th:text="${m.usuario}"></td><td><a th:if="${m.pedido_id != null}" th:href="@{/caja/pedido/{id}(id=${m.pedido_id})}">Ver pedido</a><span th:if="${m.pedido_id == null}">Manual</span></td></tr></tbody></table></div>
+    </details>
+    <div class="panel vacio" data-sin-resultados-carta hidden>
+        <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#search"/></svg>
+        <strong>No encontramos ese producto</strong>
+        <span>Prueba con otro nombre o limpia la búsqueda.</span>
+    </div>
+</main>
+<script>
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-editar-item]');
+        if (!b) return;
+        const item = b.closest('.item-carta');
+        item.classList.toggle('editando');
+        if (item.classList.contains('editando')) item.querySelector('.item-editar input').focus();
+    });
+    const resaltado = document.querySelector('.item-carta.resaltado');
+    if (resaltado) resaltado.scrollIntoView({ block: 'center' });
+
+    // Buscar dentro de la carta sin recargar
+    const buscadorCarta = document.getElementById('buscar-carta');
+    const itemsCarta = [...document.querySelectorAll('.item-carta')];
+    const normalizarCarta = t => String(t || '')
+        .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    function filtrarCarta() {
+        const consulta = normalizarCarta(buscadorCarta ? buscadorCarta.value : '');
+        let visibles = 0;
+        itemsCarta.forEach(it => {
+            it.hidden = !!consulta && !normalizarCarta(it.dataset.buscar).includes(consulta);
+            if (!it.hidden) visibles++;
+        });
+        const cuenta = document.querySelector('[data-cuenta-carta]');
+        if (cuenta) {
+            cuenta.textContent = visibles === itemsCarta.length
+                ? (visibles === 1 ? '1 producto' : visibles + ' productos')
+                : visibles + ' de ' + itemsCarta.length + ' productos';
+        }
+        const vacio = document.querySelector('[data-sin-resultados-carta]');
+        if (vacio) vacio.hidden = visibles > 0 || itemsCarta.length === 0;
+    }
+    if (buscadorCarta) buscadorCarta.addEventListener('input', filtrarCarta);
+    filtrarCarta();
+</script>
+<script th:src="@{/js/stock.js}"></script>
+</body>
+</html>

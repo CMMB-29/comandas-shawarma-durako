@@ -1,0 +1,43 @@
+# =====================================================
+#  Shawarma Durako · configuración
+#  Los datos secretos NO van aquí: se leen de variables de entorno.
+#    DB_URL, DB_USER, DB_PASSWORD   conexión a MySQL
+#    ADMIN_USER, ADMIN_PASSWORD     admin inicial (solo la primera vez)
+#    RESPALDO_CARPETA               dónde se guardan los respaldos
+#  En tu computadora, para ver los cambios al instante: perfil "dev"
+#    (variable SPRING_PROFILES_ACTIVE=dev)
+# =====================================================
+spring:
+  application:
+    name: comandas-durako
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/bd_durako?createDatabaseIfNotExist=true&serverTimezone=America/Lima&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:mysql}
+
+  jpa:
+    hibernate:
+      ddl-auto: none        # las tablas las crea Flyway, no Hibernate
+    open-in-view: false
+    show-sql: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true   # la base se creó a mano con bd_durako.sql: no la vuelve a crear
+    baseline-version: 2
+
+  thymeleaf:
+    cache: true
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: native   # detrás de Render: https y la IP real del cliente
+  servlet:
+    session:
+      timeout: 12h                   # un turno completo sin volver a iniciar sesión
+
+respaldo:
+  carpeta: ${RESPALDO_CARPETA:${user.home}/durako-respaldos}
+  conservar: 14
+  cron: "0 30 23 * * *"

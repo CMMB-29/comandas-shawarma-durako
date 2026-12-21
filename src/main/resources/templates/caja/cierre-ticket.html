@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Cierre de caja ' + ${#temporals.format(cierre.fecha, 'dd-MM-yyyy')} + ' - ' + ${nombreNegocio}">Cierre de caja</title>
+    <link rel="icon" th:href="@{/img/favicon.png}"><link rel="stylesheet" th:href="@{/css/app.css}">
+    <style th:if="${formato == 'pdf'}">@media print { @page { size: A4; margin: 14mm; } .cierre-pdf .ticket { width: auto; max-width: none; padding: 0; } }</style>
+    <style th:unless="${formato == 'pdf'}">@media print { @page { size: auto; margin: 3mm; } .ticket { width: 74mm; max-width: 100%; padding: 0; } }</style>
+</head>
+<body class="ticket-pagina cierre-impresion" th:classappend="${formato == 'pdf'} ? 'cierre-pdf'">
+<div class="ticket-barra">
+    <a class="btn btn-sec" th:href="@{/caja/cierre(fecha=${cierre.fecha})}">Volver al cierre</a>
+    <a class="btn btn-sec" th:href="@{/caja/cierre/ticket(fecha=${cierre.fecha},formato='ticket')}" th:attr="aria-current=${formato == 'ticket'} ? 'page' : null">Formato ticket</a>
+    <a class="btn btn-sec" th:href="@{/caja/cierre/ticket(fecha=${cierre.fecha},formato='pdf')}" th:attr="aria-current=${formato == 'pdf'} ? 'page' : null">Formato A4 / PDF</a>
+    <button type="button" class="btn" onclick="window.print()" th:text="${formato == 'pdf'} ? 'Imprimir / Guardar PDF' : 'Imprimir ticket'">Imprimir</button>
+    <p class="ayuda ayuda-impresion">Para guardar un archivo, elige «Guardar como PDF» en la ventana de impresión. Para impresora térmica, selecciona su tamaño de papel.</p>
+</div>
+<article class="ticket" th:with="c=${cierre}">
+    <img th:src="@{/img/logo.png}" alt="">
+    <h1 class="centro" th:text="${nombreNegocio}">Shawarma Durako</h1>
+    <p class="centro grande">CIERRE DE CAJA</p><p class="centro">Comprobante interno del cierre final</p>
+    <hr>
+    <p><strong>Día:</strong> <span th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy')}"></span></p>
+    <p><strong>Guardado:</strong> <span th:text="${#temporals.format(c.cerradoEn, 'dd/MM/yyyy HH:mm:ss')}"></span></p>
+    <p><strong>Responsable:</strong> <span th:text="${c.usuario.nombre}"></span></p>
+    <hr>
+    <h2>Ventas de pedidos del día</h2>
+    <table th:if="${c.totalVendido != null}">
+        <tr><td>Pedidos cobrados</td><td class="der" th:text="${c.pedidosCobrados}"></td></tr>
+        <tr><td>Total vendido</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.totalVendido,1,'COMMA',2,'POINT')}"></td></tr>
+    </table>
+    <p class="detalle-t" th:if="${c.totalVendido == null}">Este cierre anterior conserva el resumen de caja; no registró el total de ventas ni la cantidad de pedidos.</p>
+    <hr>
+    <h2>Cobros netos del día</h2>
+    <p class="detalle-t">Según fecha del cobro, menos devoluciones confirmadas.</p>
+    <table>
+        <tr><td>Efectivo</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasEfectivo,1,'COMMA',2,'POINT')}"></td></tr>
+        <th:block th:if="${c.desgloseDigital}">
+            <tr><td>Yape</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasYape,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr><td>Plin</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasPlin,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr><td>Tarjeta</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasTarjeta,1,'COMMA',2,'POINT')}"></td></tr>
+        </th:block>
+        <tr th:unless="${c.desgloseDigital}"><td>Medios digitales</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasDigitales,1,'COMMA',2,'POINT')}"></td></tr>
+        <tr class="fila-total"><td>Total cobrado neto</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.cobrosNetos,1,'COMMA',2,'POINT')}"></td></tr>
+    </table>
+    <hr>
+    <h2>Resumen de efectivo</h2>
+    <table>
+        <tr th:if="${c.conteoRegistrado or c.conFondo}"><td>Fondo inicial</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.fondoInicial,1,'COMMA',2,'POINT')}"></td></tr>
+        <tr><td>Cobros netos en efectivo</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.ventasEfectivo,1,'COMMA',2,'POINT')}"></td></tr>
+        <tr><td>Gastos del día</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.gastos,1,'COMMA',2,'POINT')}"></td></tr>
+        <tr class="fila-total"><td>Efectivo neto del día</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.efectivoNeto,1,'COMMA',2,'POINT')}"></td></tr>
+        <th:block th:if="${c.conteoRegistrado}">
+            <tr><td>Efectivo esperado con fondo</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.esperado,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr><td>Efectivo contado</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.contado,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr><td th:text="${c.diferencia.signum() < 0} ? 'Faltante' : (${c.diferencia.signum() > 0} ? 'Sobrante' : 'Diferencia')"></td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.diferencia.abs(),1,'COMMA',2,'POINT')}"></td></tr>
+        </th:block>
+    </table>
+    <p class="centro resultado-cierre" th:unless="${c.conteoRegistrado}">CIERRE GUARDADO</p>
+    <p class="centro resultado-cierre" th:if="${c.conteoRegistrado}" th:text="${c.diferencia.signum() == 0} ? 'LA CAJA CUADRA' : 'CIERRE CON DIFERENCIA'"></p>
+    <p class="nota-pendiente" th:if="${c.devolucionesPendientes != null and c.devolucionesPendientes.signum() > 0}" th:text="'Pendiente de devolver al guardar: S/ ' + ${#numbers.formatDecimal(c.devolucionesPendientes,1,'COMMA',2,'POINT')}"></p>
+    <th:block th:if="${(c.cobrosAnteriores != null and c.cobrosAnteriores.signum() > 0) or (c.descuentos != null and c.descuentos.signum() > 0) or (c.anulaciones != null and c.anulaciones > 0)}">
+        <hr><h2>Control</h2>
+        <table>
+            <tr th:if="${c.cobrosAnteriores != null and c.cobrosAnteriores.signum() > 0}"><td>Cobrado de días anteriores</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.cobrosAnteriores,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr th:if="${c.descuentos != null and c.descuentos.signum() > 0}"><td>Descuentos y cortesías</td><td class="der" th:text="'S/ ' + ${#numbers.formatDecimal(c.descuentos,1,'COMMA',2,'POINT')}"></td></tr>
+            <tr th:if="${c.anulaciones != null and c.anulaciones > 0}"><td>Pedidos anulados</td><td class="der" th:text="${c.anulaciones}"></td></tr>
+        </table>
+    </th:block>
+    <th:block th:if="${c.observacion != null}"><hr><h2>Observación</h2><p class="observacion-cierre" th:text="${c.observacion}"></p></th:block>
+    <hr><p class="centro detalle-t">Importes guardados al realizar el cierre. Este comprobante no se recalcula con ventas posteriores.</p>
+</article>
+</body></html>

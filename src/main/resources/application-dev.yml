@@ -1,0 +1,6 @@
+# Perfil de desarrollo: SPRING_PROFILES_ACTIVE=dev
+spring:
+  jpa:
+    show-sql: true
+  thymeleaf:
+    cache: false            # ver cambios en las plantillas sin reiniciar

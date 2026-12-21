@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ajustes')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: appHeader('ajustes')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<main class="main">
+    <div class="cabecera-pagina">
+        <div>
+            <h1 class="titulo">Ajustes</h1>
+            <p class="ayuda">Datos del negocio, tiempos de la cocina, PIN de supervisor y respaldos.</p>
+        </div>
+    </div>
+
+    <div class="columnas">
+        <section class="panel">
+            <div class="panel-titulo"><h2>Negocio</h2></div>
+            <form th:action="@{/admin/ajustes}" method="post">
+                <div class="campo"><label for="nombre">Nombre</label>
+                    <input id="nombre" name="nombre" class="input" maxlength="60" required th:value="${nombre}"></div>
+                <div class="campo"><label for="telefono">Teléfono para pedidos <span class="ayuda-chica">(datos del negocio)</span></label>
+                    <input id="telefono" name="telefono" class="input" maxlength="20" inputmode="tel" th:value="${telefono}"></div>
+                <div class="campo"><label for="direccion">Dirección</label>
+                    <input id="direccion" name="direccion" class="input" maxlength="120" th:value="${direccion}"></div>
+                <div class="campo"><label for="costoDelivery">Costo de delivery normal</label>
+                    <div class="input-soles"><input id="costoDelivery" name="costoDelivery" class="input num" inputmode="decimal" th:value="${costoDelivery}"></div>
+                    <span class="ayuda-chica">La caja lo puede cambiar en cada pedido.</span></div>
+                <div class="campo"><label for="montosDelivery">Botones rápidos de delivery</label>
+                    <input id="montosDelivery" name="montosDelivery" class="input" maxlength="60" th:value="${montosDelivery}" placeholder="0, 2, 3, 5">
+                    <span class="ayuda-chica">Montos separados por comas (0 = gratis). Hasta 6.</span></div>
+                <div class="fila-campos" style="margin-top:14px">
+                    <div class="campo"><label for="minAtencion">Cocina: amarillo a los</label>
+                        <input id="minAtencion" name="minAtencion" type="number" min="1" max="120" class="input num" th:value="${minAtencion}">
+                        <span class="ayuda-chica">minutos de espera</span></div>
+                    <div class="campo"><label for="minDemora">Cocina: rojo y aviso a los</label>
+                        <input id="minDemora" name="minDemora" type="number" min="2" max="180" class="input num" th:value="${minDemora}">
+                        <span class="ayuda-chica">minutos de espera</span></div>
+                </div>
+                <button class="btn" type="submit" style="margin-top:16px">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#save"/></svg>Guardar ajustes</button>
+            </form>
+        </section>
+
+        <section class="panel" id="pin">
+            <div class="panel-titulo"><h2>PIN de supervisor</h2>
+                <span class="tag" th:classappend="${hayPin} ? 'tag-ok' : 'tag-alerta'" th:text="${hayPin} ? 'Configurado' : 'Sin PIN'">Sin PIN</span></div>
+            <p class="ayuda">La caja lo necesita para anular, descontar o corregir un pedido cuando eso obliga a devolver dinero ya cobrado.
+                Escríbelo tú en el equipo de la caja: no se lo des a nadie. Queda registrado en el historial del pedido.</p>
+            <form th:action="@{/admin/ajustes/pin}" method="post" style="margin-top:12px">
+                <div class="fila-campos">
+                    <div class="campo"><label for="pin-nuevo" th:text="${hayPin} ? 'PIN nuevo' : 'PIN'">PIN</label>
+                        <input id="pin-nuevo" name="pin" type="password" class="input num" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required></div>
+                    <div class="campo"><label for="pin-confirmar">Repite el PIN</label>
+                        <input id="pin-confirmar" name="confirmar" type="password" class="input num" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required></div>
+                </div>
+                <span class="ayuda-chica">De 4 a 8 números. Después de 5 intentos equivocados se bloquea 5 minutos.</span>
+                <div class="en-linea" style="margin-top:12px">
+                    <button class="btn" type="submit">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#shield-check"/></svg>Guardar PIN</button>
+                </div>
+            </form>
+            <form th:if="${hayPin}" th:action="@{/admin/ajustes/pin}" method="post" style="margin-top:8px"
+                  data-confirmar="Sin PIN, solo el administrador podrá anular pedidos cobrados." data-confirmar-accion="Quitar PIN" data-peligro>
+                <input type="hidden" name="quitar" value="1">
+                <button class="btn btn-fantasma btn-peq" type="submit">Quitar PIN</button>
+            </form>
+        </section>
+
+        <section class="panel" id="respaldos">
+            <div class="panel-titulo"><h2>Respaldos de la base de datos</h2></div>
+            <p class="ayuda" th:text="${horario} + ' se guarda un respaldo automático. Se conservan los últimos ' + ${conservar} + '.'">Todos los días a las 23:30…</p>
+            <p class="ayuda-chica" style="margin-top:6px">Lo más seguro: que cada noche llegue una copia a tu correo, o descargar uno cada semana y guardarlo en Drive. Nunca lo subas a GitHub.</p>
+            <form class="form-correo" th:action="@{/admin/ajustes/correo}" method="post">
+                <div class="campo"><label for="correo">Enviar copia de cada respaldo a</label>
+                    <div class="en-linea">
+                        <input id="correo" name="correo" type="email" class="input" maxlength="120" th:value="${correoRespaldo}" placeholder="dueño@gmail.com" style="flex:1;min-width:200px">
+                        <button class="btn btn-sec" type="submit">
+                            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#mail"/></svg>Guardar</button>
+                    </div>
+                    <span class="ayuda-chica" th:if="${servidorCorreo}">Servidor de correo configurado: el respaldo de cada noche se enviará a este correo.</span>
+                    <span class="ayuda-chica aviso-texto" th:unless="${servidorCorreo}">Falta el servidor de correo: define SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME y SPRING_MAIL_PASSWORD en el servidor (ver README).</span>
+                </div>
+            </form>
+            <p class="ayuda" th:if="${!archivos.isEmpty()}" th:text="'Último respaldo guardado: ' + ${#temporals.format(archivos[0].fecha, 'dd/MM/yyyy HH:mm')}"></p>
+            <p class="ayuda" th:if="${archivos.isEmpty()}">Todavía no hay respaldos guardados en este servidor.</p>
+            <details class="historial-pedidos"><summary>Cómo recuperar un respaldo</summary>
+                <ol><li>Descarga el ZIP y extrae su archivo SQL.</li><li>Crea una base MySQL vacía para la recuperación.</li><li>Importa el SQL con MySQL Workbench y verifica pedidos, pagos y usuarios.</li><li>Configura DB_URL para apuntar a la base recuperada y reinicia la aplicación.</li></ol>
+                <p class="ayuda">Prueba primero la recuperación en una base separada. Conserva una copia de la base actual antes de reemplazarla.</p>
+            </details>
+            <div class="en-linea" style="margin-top:14px">
+                <a class="btn" th:href="@{/admin/ajustes/respaldo/descargar}">
+                    <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#download"/></svg>Descargar respaldo ahora</a>
+                <form th:action="@{/admin/ajustes/respaldo}" method="post">
+                    <button class="btn btn-sec" type="submit">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#database"/></svg>Guardar en el servidor</button>
+                </form>
+                <form th:action="@{/admin/ajustes/respaldo}" method="post" th:if="${servidorCorreo and !#strings.isEmpty(correoRespaldo)}">
+                    <input type="hidden" name="enviar" value="1">
+                    <button class="btn btn-sec" type="submit">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#mail"/></svg>Guardar y enviar por correo</button>
+                </form>
+            </div>
+            <div class="tabla-envoltura" th:unless="${archivos.isEmpty()}" style="margin-top:16px">
+                <table class="tabla">
+                    <thead><tr><th>Archivo</th><th>Fecha</th><th class="der">Tamaño</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${archivos}">
+                        <td th:text="${a.nombre}">durako-2026-11-10_2330.zip</td>
+                        <td class="num" th:text="${#temporals.format(a.fecha, 'dd/MM HH:mm')}">10/11 23:30</td>
+                        <td class="der num" th:text="${a.tamano}">84 KB</td>
+                        <td class="en-linea">
+                            <a class="btn btn-sec btn-peq" th:href="@{/admin/ajustes/respaldo/archivo/{n}(n=${a.nombre})}">Descargar</a>
+                            <form th:action="@{/admin/ajustes/respaldo/verificar/{n}(n=${a.nombre})}" method="post">
+                                <button class="btn btn-fantasma btn-peq" type="submit" title="Lee el archivo completo y comprueba que se pueda restaurar">Verificar</button>
+                            </form></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="ayuda-chica" style="margin-top:12px" th:text="'Carpeta en el servidor: ' + ${carpeta}">Carpeta</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cocina')}"></head>
+<body class="pantalla-cocina">
+<script>
+    // Tamaño de letra y comandas por fila: se recuerdan en esta tablet. Va arriba para que no "salte" al cargar.
+    try { const k = localStorage.getItem('durako-cocina-letra'); if (k) document.body.style.setProperty('--k', k); } catch (e) { }
+    try { const c = localStorage.getItem('durako-cocina-columnas'); if (c && c !== 'auto') document.body.dataset.columnas = c; } catch (e) { }
+</script>
+<header th:replace="~{fragments/layout :: appHeader('cocina')}"></header>
+<div th:replace="~{fragments/layout :: mensajes}"></div>
+
+<button type="button" class="aviso-sonido" data-aviso-sonido>
+    <svg class="ic" aria-hidden="true"><use href="/img/iconos.svg#bell-ring"/></svg>
+    <span><strong>Toca aquí para activar el sonido</strong> · el navegador no deja sonar la campana hasta que alguien toque la pantalla.</span>
+</button>
+<main class="main-ancho">
+    <div class="cabecera-pagina">
+        <h1 class="titulo">Cocina</h1>
+        <div class="controles-cocina">
+            <span id="en-vivo" class="en-vivo">Conectando…</span>
+            <div class="grupo" role="group" aria-label="Tamaño de letra">
+                <button type="button" class="btn btn-sec btn-peq" data-letra="-1" aria-label="Letra más chica">A−</button>
+                <button type="button" class="btn btn-sec btn-peq" data-letra="1" aria-label="Letra más grande">A+</button>
+            </div>
+            <div class="grupo" role="group" aria-label="Vista de las comandas">
+                <span>Vista</span>
+                <button type="button" class="btn btn-sec btn-peq" data-vista="cuadricula">Cuadrícula</button>
+                <button type="button" class="btn btn-sec btn-peq" data-vista="carriles">Carriles</button>
+            </div>
+            <div class="grupo" role="group" aria-label="Comandas por fila" data-grupo-columnas>
+                <span>Por fila</span>
+                <button type="button" class="btn btn-sec btn-peq" data-columnas="auto">Auto</button>
+                <button type="button" class="btn btn-sec btn-peq" data-columnas="3">3</button>
+                <button type="button" class="btn btn-sec btn-peq" data-columnas="4">4</button>
+                <button type="button" class="btn btn-sec btn-peq" data-columnas="5">5</button>
+            </div>
+            <button type="button" id="activar-sonido" class="btn btn-peq">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#bell"/></svg><span data-texto>Activar sonido</span></button>
+        </div>
+    </div>
+
+    <div class="cocina-barra">
+        <div class="chips-filtro" role="group" aria-label="Filtrar comandas">
+            <button type="button" class="chip-filtro activo" data-filtro-cocina="todos">
+                Todas <span class="cuenta-chica" data-cuenta-cocina="todos">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-cocina="PENDIENTE">
+                Sin empezar <span class="cuenta-chica" data-cuenta-cocina="PENDIENTE">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-cocina="PREPARANDO">
+                Preparando <span class="cuenta-chica" data-cuenta-cocina="PREPARANDO">0</span></button>
+            <button type="button" class="chip-filtro" data-filtro-cocina="CON_NOTA">
+                Con nota <span class="cuenta-chica" data-cuenta-cocina="CON_NOTA">0</span></button>
+        </div>
+        <button type="button" class="btn btn-sec btn-peq" data-pantalla-completa aria-pressed="false">
+            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#maximize"/></svg>
+            <span data-texto-pantalla>Pantalla completa</span></button>
+    </div>
+
+    <div id="zona-cocina">
+        <div th:fragment="lista">
+            <div class="cocina-resumen" th:unless="${pedidos.isEmpty()}">
+                <span><strong class="num" th:text="${pedidos.size()}">3</strong>
+                    <th:block th:text="${pedidos.size() == 1} ? 'pedido en cola' : 'pedidos en cola'">pedidos en cola</th:block></span>
+                <span><strong class="num" th:text="${porHacer}">5</strong>
+                    <th:block th:text="${porHacer == 1} ? 'shawarma por hacer' : 'shawarmas por hacer'">shawarmas por hacer</th:block></span>
+                <span class="cuenta-atencion" data-cuenta="atencion" hidden><strong class="num">0</strong>
+                    <th:block th:text="'con más de ' + ${minAtencion} + ' min'">con más de 8 min</th:block></span>
+                <span class="cuenta-demora" data-cuenta="demorado" hidden><strong class="num">0</strong>
+                    <th:block th:text="'con más de ' + ${minDemora} + ' min'">con más de 15 min</th:block></span>
+            </div>
+            <div class="produccion" th:unless="${porProducto.isEmpty()}" aria-label="Por hacer, por producto">
+                <span class="produccion-titulo">Por hacer</span>
+                <span class="produccion-item" th:each="x : ${porProducto}">
+                    <strong class="num" th:text="${x.value}">3</strong> <th:block th:text="${x.key}">Clásico</th:block></span>
+            </div>
+
+            <div class="cocina-vacia" th:if="${pedidos.isEmpty()}">
+                <img th:src="@{/img/logo.png}" alt="">
+                <strong>Todo al día</strong>
+                <span>Los pedidos nuevos aparecen aquí solos, con sonido.</span>
+            </div>
+
+            <div class="grilla-comandas" th:attr="data-atencion=${minAtencion},data-demora=${minDemora}">
+                <article th:each="p : ${pedidos}" class="comanda"
+                         th:classappend="${p.segundosEspera >= minDemora * 60} ? 'demorado' : (${p.segundosEspera >= minAtencion * 60} ? 'atencion' : 'a-tiempo')"
+                         th:attr="data-clave=${p.id + '-' + p.revision},data-revision=${p.revision},data-segundos=${p.segundosEspera},
+                                  data-estado=${p.estado.name()},data-nota=${p.nota != null}">
+                    <div class="comanda-progreso" aria-hidden="true"><span data-progreso></span></div>
+                    <div class="comanda-cab">
+                        <span class="comanda-num" th:text="${p.etiqueta}">#12</span>
+                        <div class="comanda-info">
+                            <span class="comanda-cliente" th:text="'Tomó: ' + ${p.usuario.nombre}"></span>
+                            <span th:replace="~{fragments/layout :: tipoTag(${p})}"></span>
+                            <span class="tag tag-anterior" th:if="${p.deDiaAnterior}" th:text="'Del ' + ${#temporals.format(p.fecha, 'dd/MM')}"></span>
+                            <span class="comanda-cliente" th:if="${p.cliente != null}" th:text="${p.cliente}">Ana</span>
+                            <span class="comanda-estado" th:if="${p.estado.name() == 'PREPARANDO'}">Preparando</span>
+                        </div>
+                        <div class="comanda-tiempo">
+                            <span data-minutos th:text="${p.minutosEspera} + ' min'">5 min</span>
+                            <small th:text="${#temporals.format(p.creadoEn, 'HH:mm')}">12:30</small>
+                        </div>
+                    </div>
+
+                    <div class="cambio-cocina" th:if="${p.cambioPendiente}">
+                        <strong>Pedido corregido · Revisa los cambios</strong>
+                        <p th:text="${p.cambioCocina}"></p>
+                        <button type="button" class="btn btn-sec btn-peq" data-accion th:attr="data-url=@{/cocina/pedido/{id}/confirmar-cambio(id=${p.id})},data-revision=${p.revision}">Confirmar leído</button>
+                    </div>
+                    <p class="comanda-nota" th:if="${p.nota != null}" th:text="${p.nota}">Los dos en bolsas separadas</p>
+
+                    <ul class="comanda-lineas">
+                        <li th:each="d : ${p.shawarmas}" class="comanda-linea" th:classappend="${d.hecho} ? 'hecho'"
+                            role="button" tabindex="0" th:attr="data-linea=${d.id},aria-pressed=${d.hecho}"
+                            title="Toca para marcarlo como hecho">
+                            <span class="linea-cant num" th:text="${d.cantidad}">2</span>
+                            <div>
+                                <div class="comanda-linea-nombre" th:text="${d.nombre}">Clásico</div>
+                                <div class="comanda-linea-sin" th:if="${d.sin != null}"
+                                     th:text="'SIN ' + ${#strings.toUpperCase(d.sin)}">SIN LECHUGA</div>
+                                <div class="comanda-linea-salsas" th:unless="${d.salsas.isEmpty()}">
+                                    <b>Salsas:</b> <th:block th:text="${#strings.listJoin(d.salsas, ', ')}">Mayonesa</th:block></div>
+                                <div class="comanda-linea-adic" th:unless="${d.adicionales.isEmpty()}">
+                                    <th:block th:each="a, i : ${d.adicionales}" th:text="'+ ' + ${a.nombre} + (${i.last} ? '' : '   ')">+ Queso</th:block></div>
+                                <div class="comanda-linea-nota" th:if="${d.conNota}" th:text="${d.nota}">Bien doradito</div>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <div class="comanda-bebidas" th:unless="${p.bebidas.isEmpty()}">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#cup-soda"/></svg>
+                        <th:block th:each="b, i : ${p.bebidas}" th:text="${b.cantidad} + ' ' + ${b.nombre} + (${i.last} ? '' : ',')">1 Maracuyá</th:block>
+                    </div>
+
+                    <div class="comanda-pie">
+                        <button type="button" class="btn btn-sec" th:if="${p.estado.name() == 'PENDIENTE'}" data-accion
+                                th:attr="data-url=@{/cocina/pedido/{id}/empezar(id=${p.id})}">
+                            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#flame"/></svg>Empezar</button>
+                        <button type="button" class="btn btn-verde" data-accion
+                                th:attr="data-url=@{/cocina/pedido/{id}/listo(id=${p.id})},data-revision=${p.revision},data-ok='Pedido ' + ${p.etiqueta} + ' listo.'">
+                            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#check-check"/></svg>Listo</button>
+                    </div>
+                </article>
+            </div>
+
+            <div class="cocina-vacia" data-sin-resultados-cocina hidden>
+                <strong>Nada con ese filtro</strong>
+                <span>Prueba con «Todas» para ver la cola completa.</span>
+            </div>
+
+            <div class="listos-tira" th:unless="${listos.isEmpty()}">
+                <h2>Salieron hace poco. Si alguno se marcó listo por error, regrésalo.</h2>
+                <div class="listos-fila">
+                    <span th:each="p : ${listos}" class="listo-chip">
+                        <b th:text="${p.etiqueta}">#11</b>
+                        <span th:if="${p.cambioPendiente}" class="cambio-cocina"><strong>Corregido:</strong> <span th:text="${p.cambioCocina}"></span>
+                        <button type="button" data-accion th:attr="data-url=@{/cocina/pedido/{id}/confirmar-cambio(id=${p.id})},data-revision=${p.revision}">Confirmar leído</button></span>
+                        <button type="button" data-accion
+                                th:attr="data-url=@{/cocina/pedido/{id}/regresar(id=${p.id})},data-ok='Pedido ' + ${p.etiqueta} + ' regresó a la cocina.'">
+                            <svg class="ic ic-sm" aria-hidden="true"><use href="/img/iconos.svg#undo-2"/></svg>Regresar</button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: tiempoReal}"></th:block>
+<script th:inline="javascript">
+    const urlLista = /*[[@{/cocina/lista}]]*/ '/cocina/lista';
+    const actualizar = () => refrescar('#zona-cocina', urlLista);
+
+    escucharCambios(['/topic/cocina'], (canal, mensaje) => {
+        actualizar();
+        if (mensaje === 'nuevo') sonarAviso();
+        if (mensaje.startsWith('edicion:')) { sonarAviso(); aviso('Cambió el pedido #' + mensaje.split(':')[1] + '. Revisa la comanda.'); }
+    });
+    refrescarCada(60, '#zona-cocina', urlLista);
+    document.addEventListener('actualizar', actualizar);
+
+    // ---- Tocar una línea: hecha / no hecha ----
+    async function marcar(li) {
+        if (li.dataset.enviando) return;
+        li.dataset.enviando = '1';
+        li.setAttribute('aria-busy', 'true');
+        li.classList.toggle('hecho');
+        li.setAttribute('aria-pressed', li.classList.contains('hecho'));
+        try {
+            await enviar('/cocina/linea/' + li.dataset.linea + '/hecho', { revision: li.closest('.comanda').dataset.revision, hecho: li.classList.contains('hecho') });
+        } catch (err) {
+            li.classList.toggle('hecho');
+            actualizar();
+            aviso(err.message, 'error');
+        } finally { delete li.dataset.enviando; li.removeAttribute('aria-busy'); }
+    }
+    document.addEventListener('click', e => {
+        const li = e.target.closest('[data-linea]');
+        if (li) marcar(li);
+    });
+    document.addEventListener('keydown', e => {
+        const li = e.target.closest && e.target.closest('[data-linea]');
+        if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); marcar(li); }
+    });
+
+    // ---- Colores por tiempo de espera ----
+    // Cada comanda trae los segundos que lleva esperando; aquí se siguen contando sin pedirle nada al servidor.
+    const yaAvisados = new Set();
+    let primeraVuelta = true;
+    function revisarTiempos() {
+        const grilla = document.querySelector('.grilla-comandas');
+        if (!grilla) return;
+        const atencion = Number(grilla.dataset.atencion || 8) * 60;
+        const demora = Number(grilla.dataset.demora || 15) * 60;
+        const ahora = performance.now();
+        let nAtencion = 0, nDemora = 0, nuevoRojo = false;
+        grilla.querySelectorAll('.comanda[data-segundos]').forEach(c => {
+            if (c._desde === undefined) c._desde = ahora;
+            const seg = Number(c.dataset.segundos) + (ahora - c._desde) / 1000;
+            const nivel = seg >= demora ? 'demorado' : seg >= atencion ? 'atencion' : 'a-tiempo';
+            if (!c.classList.contains(nivel)) {
+                c.classList.remove('a-tiempo', 'atencion', 'demorado');
+                c.classList.add(nivel);
+            }
+            const min = c.querySelector('[data-minutos]');
+            if (min) min.textContent = Math.floor(seg / 60) + ' min';
+            const barra = c.querySelector('[data-progreso]');
+            if (barra) barra.style.width = Math.min(100, Math.round((seg / demora) * 100)) + '%';
+            if (nivel === 'atencion') nAtencion++;
+            if (nivel === 'demorado') {
+                nDemora++;
+                if (!yaAvisados.has(c.dataset.clave)) {
+                    yaAvisados.add(c.dataset.clave);
+                    if (!primeraVuelta) nuevoRojo = true;   // al abrir la pantalla no suena por los que ya estaban en rojo
+                }
+            }
+        });
+        primeraVuelta = false;
+        mostrarCuenta('atencion', nAtencion);
+        mostrarCuenta('demorado', nDemora);
+        if (nuevoRojo) sonarDemora();
+    }
+    function mostrarCuenta(tipo, n) {
+        const caja = document.querySelector('[data-cuenta="' + tipo + '"]');
+        if (!caja) return;
+        caja.hidden = n === 0;
+        caja.querySelector('strong').textContent = n;
+    }
+    setInterval(revisarTiempos, 5000);
+    revisarTiempos();
+    new MutationObserver(() => { aplicarVista(); revisarTiempos(); aplicarFiltroCocina(); })
+        .observe(document.getElementById('zona-cocina'), { childList: true });
+
+    // ---- Vista por carriles: "En cola" | "Preparando" (cada tablet la recuerda) ----
+    const VISTA = 'durako-cocina-vista';
+    function vistaActual() {
+        try { return localStorage.getItem(VISTA) || 'cuadricula'; } catch (e) { return 'cuadricula'; }
+    }
+    function carril(titulo, clase) {
+        const s = document.createElement('section');
+        s.className = 'carril ' + clase;
+        s.innerHTML = '<div class="carril-cab"><h2></h2><span class="num">0</span></div><div class="carril-comandas"></div>'
+            + '<p class="carril-vacio" hidden>Nada por ahora.</p>';
+        s.querySelector('h2').textContent = titulo;
+        return s;
+    }
+    function aplicarVista() {
+        const carriles = vistaActual() === 'carriles';
+        document.querySelectorAll('[data-vista]').forEach(b => {
+            const activo = b.dataset.vista === (carriles ? 'carriles' : 'cuadricula');
+            b.classList.toggle('activo', activo);
+            b.setAttribute('aria-pressed', String(activo));
+        });
+        const columnas = document.querySelector('[data-grupo-columnas]');
+        if (columnas) columnas.hidden = carriles;
+        const g = document.querySelector('#zona-cocina .grilla-comandas');
+        if (!g) return;
+        const ya = g.classList.contains('en-carriles');
+        if (carriles && !ya) {
+            const comandas = [...g.querySelectorAll('.comanda')];
+            if (!comandas.length) return;
+            const cola = carril('En cola', 'carril-cola'), prep = carril('Preparando', 'carril-preparando');
+            comandas.forEach(c => (c.dataset.estado === 'PREPARANDO' ? prep : cola).querySelector('.carril-comandas').appendChild(c));
+            g.append(cola, prep);
+            g.classList.add('en-carriles');
+        } else if (!carriles && ya) {
+            [...g.querySelectorAll('.comanda')]
+                .sort((a, b) => Number(b.dataset.segundos) - Number(a.dataset.segundos))
+                .forEach(c => g.appendChild(c));
+            g.querySelectorAll('.carril').forEach(c => c.remove());
+            g.classList.remove('en-carriles');
+        }
+        contarCarriles();
+    }
+    function contarCarriles() {
+        document.querySelectorAll('#zona-cocina .carril').forEach(c => {
+            const n = c.querySelectorAll('.comanda:not([hidden])').length;
+            c.querySelector('.carril-cab span').textContent = n;
+            c.querySelector('.carril-vacio').hidden = n > 0;
+        });
+    }
+    document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
+        try { localStorage.setItem(VISTA, b.dataset.vista); } catch (e) { }
+        aplicarVista();
+        aplicarFiltroCocina();
+    }));
+
+    // ---- Filtrar comandas por estado ----
+    const botonesFiltroCocina = [...document.querySelectorAll('[data-filtro-cocina]')];
+    let filtroCocina = 'todos';
+
+    function aplicarFiltroCocina() {
+        const comandas = [...document.querySelectorAll('#zona-cocina .comanda')];
+        comandas.forEach(c => {
+            let visible = true;
+            if (filtroCocina === 'PENDIENTE' || filtroCocina === 'PREPARANDO') {
+                visible = c.dataset.estado === filtroCocina;
+            } else if (filtroCocina === 'CON_NOTA') {
+                visible = c.dataset.nota === 'true';
+            }
+            c.hidden = !visible;
+        });
+
+        const cuentas = {
+            todos: comandas.length,
+            PENDIENTE: comandas.filter(c => c.dataset.estado === 'PENDIENTE').length,
+            PREPARANDO: comandas.filter(c => c.dataset.estado === 'PREPARANDO').length,
+            CON_NOTA: comandas.filter(c => c.dataset.nota === 'true').length
+        };
+        document.querySelectorAll('[data-cuenta-cocina]').forEach(s => {
+            s.textContent = cuentas[s.dataset.cuentaCocina] ?? 0;
+        });
+
+        const sinResultados = document.querySelector('[data-sin-resultados-cocina]');
+        if (sinResultados) {
+            sinResultados.hidden = comandas.length === 0 || comandas.some(c => !c.hidden);
+        }
+        contarCarriles();
+    }
+
+    botonesFiltroCocina.forEach(b => b.addEventListener('click', () => {
+        filtroCocina = b.dataset.filtroCocina;
+        botonesFiltroCocina.forEach(x => x.classList.toggle('activo', x === b));
+        aplicarFiltroCocina();
+    }));
+
+    window.mejorar = () => { aplicarVista(); aplicarFiltroCocina(); revisarTiempos(); };
+    aplicarVista();
+    aplicarFiltroCocina();
+
+    // ---- Pantalla completa para la tablet de cocina ----
+    const botonPantalla = document.querySelector('[data-pantalla-completa]');
+    if (botonPantalla) {
+        botonPantalla.addEventListener('click', async () => {
+            try {
+                if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+                else await document.exitFullscreen();
+            } catch (err) {
+                aviso('Este navegador no permite pantalla completa aquí.', 'error');
+            }
+        });
+        document.addEventListener('fullscreenchange', () => {
+            const activo = !!document.fullscreenElement;
+            botonPantalla.setAttribute('aria-pressed', activo);
+            botonPantalla.querySelector('[data-texto-pantalla]').textContent = activo ? 'Salir' : 'Pantalla completa';
+            botonPantalla.querySelector('use').setAttribute('href', activo ? '/img/iconos.svg#minimize' : '/img/iconos.svg#maximize');
+        });
+    }
+
+    // ---- Tamaño de letra ----
+    const TAMANOS = [1, 1.15, 1.3, 1.45, 1.6];
+    function letraActual() {
+        const k = parseFloat(getComputedStyle(document.body).getPropertyValue('--k')) || 1.15;
+        const i = TAMANOS.findIndex(t => Math.abs(t - k) < 0.01);
+        return i < 0 ? 1 : i;
+    }
+    function ponerLetra(i) {
+        i = Math.max(0, Math.min(TAMANOS.length - 1, i));
+        document.body.style.setProperty('--k', TAMANOS[i]);
+        try { localStorage.setItem('durako-cocina-letra', TAMANOS[i]); } catch (e) { }
+        document.querySelector('[data-letra="-1"]').disabled = i === 0;
+        document.querySelector('[data-letra="1"]').disabled = i === TAMANOS.length - 1;
+    }
+    document.querySelectorAll('[data-letra]').forEach(b =>
+        b.addEventListener('click', () => ponerLetra(letraActual() + Number(b.dataset.letra))));
+    ponerLetra(letraActual());
+
+    // ---- Comandas por fila ----
+    function ponerColumnas(c) {
+        if (c === 'auto') delete document.body.dataset.columnas; else document.body.dataset.columnas = c;
+        try { localStorage.setItem('durako-cocina-columnas', c); } catch (e) { }
+        document.querySelectorAll('[data-columnas]').forEach(b =>
+            b.classList.toggle('activo', b.dataset.columnas === (document.body.dataset.columnas || 'auto')));
+    }
+    document.querySelectorAll('[data-columnas]').forEach(b => b.addEventListener('click', () => ponerColumnas(b.dataset.columnas)));
+    ponerColumnas(document.body.dataset.columnas || 'auto');
+
+    // Los navegadores solo dejan sonar después de tocar la pantalla
+    const botonSonido = document.getElementById('activar-sonido');
+    const avisoSonido = document.querySelector('[data-aviso-sonido]');
+    function mostrarSonido() {
+        const activo = sonidoActivo();
+        avisoSonido.hidden = activo;
+        botonSonido.classList.toggle('btn-verde', activo);
+        botonSonido.querySelector('[data-texto]').textContent = activo ? 'Sonido activado' : 'Activar sonido';
+        botonSonido.querySelector('use').setAttribute('href', activo ? '/img/iconos.svg#bell-ring' : '/img/iconos.svg#bell');
+    }
+    [botonSonido, avisoSonido].forEach(b => b.addEventListener('click', () => {
+        prepararAudio();
+        setTimeout(() => { sonarAviso(); mostrarSonido(); }, 80);
+    }));
+    document.addEventListener('click', () => setTimeout(mostrarSonido, 120));
+    mostrarSonido();
+
+    // La tablet de la cocina no debe apagarse sola
+    mantenerPantallaEncendida();
+</script>
+</body>
+</html>
